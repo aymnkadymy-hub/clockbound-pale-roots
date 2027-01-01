@@ -319,3 +319,28 @@ test('title markup presents one primary Play button and optional sound/controls 
   assert.match(title,/<input id="start-sound" type="checkbox" checked/);
   assert.match(title,/<summary aria-label="Settings"/);
 });
+
+test('actual clock saves distinguish healing and storage failure; same clock saves after two heals',async()=>{
+  const mem=new Map(),storage={getItem:k=>mem.get(k)??null,setItem:(k,v)=>mem.set(k,v),removeItem:k=>mem.delete(k)};
+  const {doc,win}=audioTitleFixture(storage);await import('../main.js?two-clock-heals-test');doc.ids['start-sound'].checked=false;doc.ids.start.fire('click');
+  const scene=win.clockbound.scene,cp=scene.checkpoints[0],p=scene.player;
+  const visit=hp=>{p.health=hp;scene._lastHp=hp;p.setPosition(cp.x,cp.y-26);p.body.onFloor=true;assert.equal(scene.interactWith(cp),true);};
+  visit(2);assert.equal(scene.hud.message,'Health restored. Progress saved.');assert.equal(p.health,p.healthMax);assert.equal(scene.checkpointHealRemaining(cp),1);
+  win.clockbound.store.storage={getItem:storage.getItem,setItem(){}};
+  visit(2);assert.equal(scene.hud.message,'Health restored. Could not save.');assert.equal(scene.checkpointHealRemaining(cp),0);assert.equal(doc.ids['save-warning'].hidden,false);
+  win.clockbound.store.storage=storage;visit(1);
+  assert.equal(p.health,1);assert.equal(scene.hud.message,'Progress saved.');assert.equal(win.clockbound.store.load().checkpointState.health,1);assert.equal(doc.ids['save-warning'].hidden,true);
+});
+
+import {ClockworksStoryScene} from '../game/scene_clockworks.js';
+test('completed saved stage does not heal before Play; genuine next region enters full max health including Last Second',async()=>{
+  const prior=new ClockworksStoryScene();prior.completed=true;prior.player.abilities.lastSecond=true;prior.player.healthMax=6;prior.player.health=1;
+  prior.clockHealUses['clockworks:WestRuin']=2;
+  const mem=new Map([['clockbound.save.v2',encode(snapshot(prior,{build:'dev'}))]]);
+  const storage={getItem:k=>mem.get(k)??null,setItem:(k,v)=>mem.set(k,v),removeItem:k=>mem.delete(k)};
+  const {doc,win,frame}=audioTitleFixture(storage);await import('../main.js?stage-health-test');
+  assert.equal(doc.ids.start.textContent,'Continue');assert.equal(win.clockbound.scene.player.health,1);assert.equal(win.clockbound.scene.player.healthMax,6);
+  doc.ids['start-sound'].checked=false;doc.ids.start.fire('click');frame(performance.now()+100);
+  assert.equal(win.clockbound.scene.data.id,'mirror');assert.equal(win.clockbound.scene.player.health,6);assert.equal(win.clockbound.scene.player.healthMax,6);
+  assert.equal(win.clockbound.scene.clockHealUses['clockworks:WestRuin'],2);
+});

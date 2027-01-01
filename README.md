@@ -1,10 +1,10 @@
 # Clockbound: Pale Roots
 
-**Mobile edition · V2.4**
+**Mobile edition · V2.6**
 
 A gothic 2D metroidvania beneath the ruined kingdom of Zaria. A nameless Shard wakes on cold glass, carrying a broken blade. Follow the pale roots through a world consumed by black silk.
 
-This is the complete original browser adventure, adapted for mobile play: nine regions, five bosses, original story, animation, artwork and procedural soundtrack. The mobile interface does not add an easy mode or change the original movement and combat rules.
+This is the complete original browser adventure, adapted for mobile play: nine regions, five bosses, original story, animation, artwork and procedural soundtrack. V2.6 adds checkpoint and boss-arena rules described below; the original movement, boss attack patterns and world remain intact.
 
 ## Play now
 
@@ -49,7 +49,14 @@ New abilities unlock through the original story; their control icons appear as t
 - Brief procedural NPC interaction sounds, plus visual feedback for original ability unlocks and completed boss encounters.
 - Shorter English instructions, clearer save feedback and browser lifecycle safeguards.
 
-The original region progression, boss rules, hitboxes, movement timing and procedural score remain in place. The added NPC sounds are nonverbal effects, not recorded dialogue or new music. Camera and interface changes can affect perceived difficulty; physical-device playtesting is still needed for this version.
+The original region order, movement timing, boss attacks, damage and procedural score remain in place. NPC and gate sounds are nonverbal effects, not recorded dialogue or new music.
+
+## Checkpoints and boss arenas
+
+- Each clock offers two health restorations per journey. A full-health save uses neither; an exhausted clock can still save progress. Retry restores the health and ordinary-enemy defeat state saved at the checkpoint. Version 2 saves remain readable but lack this history.
+- Boss arenas close when the living Shard enters. The gates open on defeat, death or retry. The original boss movement and attacks remain available.
+- The Shard gains one HP at 75%, 50% and 25% remaining boss health, and on defeating the boss, once for each milestone per attempt and capped at maximum HP.
+- Each of the five bosses has its own animated entrance seal and short procedural sound cue. The gate animation never adds an attack or cutscene input lock.
 
 ## Project layout
 
@@ -77,7 +84,9 @@ Use Node.js 20 or later:
 npm test
 ```
 
-V2.4 passed **102 of 102 automated Node.js tests**. The suites cover the game systems, progression, rendering, mobile controls and audio behavior. All release files, including the runtime modules and seven raster assets, were served at a simulated repository subpath. These checks do not establish full browser compatibility or audible playback on a phone. V2.3.1 was played on a Samsung Galaxy S24 Ultra and its public Pages deployment was checked; physical-device and public deployment verification for V2.4 are pending.
+V2.6 passed **123 of 123 automated Node.js tests**. Coverage includes checkpoint persistence, all five arena seals and healing milestones, boss entry cues, rendering and the original ending. The V2.5 scoped input-only benchmark recorded eight Bell-Knight wins in eight runs before milestone heals, and one strict input-only Shattered Vessel win. V2.6 matched the V2.5 simulation over 3,000 scripted ticks across the five boss scenes. These are bounded automated results, not a complete human playthrough or proof of every boss being beatable.
+
+All release files were checked at a simulated repository subpath. Earlier versions were published, and V2.3.1 was played on a Samsung Galaxy S24 Ultra. Actual V2.6 phone playthrough and audible-device verification remain pending.
 
 The source entry is the supported distribution. Optional legacy and bundling tools under `web/tools/` are development utilities, not the live game; the Deno-dependent single-file build is not part of this release.
 

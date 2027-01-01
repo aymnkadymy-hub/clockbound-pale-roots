@@ -30,6 +30,10 @@ function standoff(Ctor, x) {
   I.releaseAll(); p.setPosition(tx, ty - 26); p.body.vx = 0; p.body.vy = 0;
   for (let i = 0; i < 180 && !b.active; i++) s.frames(1);
   if (!b.active) return { woke: false };
+  // A forced teleport outside the seal is a diagnostic only. Exercise the
+  // original out-of-arena damage rule without the new physical containment;
+  // real escape prevention is independently covered in arena_seal.test.js.
+  if(x<b.arenaLeft-8||x>b.arenaRight+8){s.arenaSeal.open();s.arenaSeal.tryClose=()=>false;}
   // then stand at the spot under test
   const fy = floorAt(s, x);
   p.setPosition(x, fy - 26); p.body.vx = 0; p.body.vy = 0; p.invulnerabilityRemaining = 0; s.frames(2);

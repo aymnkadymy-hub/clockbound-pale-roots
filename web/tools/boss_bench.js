@@ -61,7 +61,7 @@ function careful(c) {
   const falling = s.projectiles.find((w) => w.owner === b && w.vy > 0 && Math.abs(w.x - p.x) < 34 && w.y < p.y);
   if (falling) { want.add(falling.x > p.x ? 'move_left' : 'move_right'); return; }
   if (o.tell || o.flare || (o.air && adx < 170)) { if (adx < 210) want.add(away); return; } // out of reach of a blow, a glow or a landing
-  if (b.health > 0 && b.vulnerable !== false) { if (adx > 58) want.add(toward); else { p.facing = dir; if (st.cooldown <= 0) { tap.add('attack'); st.cooldown = 0.25; } } return; }
+  if (b.health > 0 && b.vulnerable !== false) { if (adx > 58) want.add(toward); else { if(c.inputOnly&&p.facing!==dir){want.add(toward);return;} if(!c.inputOnly)p.facing=dir; if (st.cooldown <= 0) { tap.add('attack'); st.cooldown = 0.25; } } return; }
   if (adx > 170) want.add(toward); else if (adx < 120) want.add(away);
 }
 
@@ -77,7 +77,7 @@ function reader(c, cfg) {
   // its own swing: one that did not land is followed by a guard (the Vessel punishes misses)
   if (p.attackPhase !== 'idle' && !st.swing) st.swing = { hp: b.health };
   else if (p.attackPhase === 'idle' && st.swing) { if (b.health === st.swing.hp && b.mode !== 'stagger' && r.randf() < cfg.care) st.guardUntil = t + 0.5; st.swing = null; }
-  const face = () => { p.facing = dir; };
+  const face = () => { if(c.inputOnly&&p.facing!==dir)st.turn=true;else if(!c.inputOnly)p.facing=dir; };
   if (b.form?.burst > 0 && adx < (b.form.cfg?.burst ?? BURST.radius) + 30) { want.add(away); return; } // the gather before a change's burst, seen at once (it lasts long enough): step clear
   const wave = s.projectiles.find((q) => q.kind === 'wave' && Math.abs(q.x - p.x) < 140 && Math.sign(q.vx || 0) === Math.sign(p.x - q.x));
   if (wave && p.isOnFloor()) { tap.add('jump'); want.add(toward); return; }
@@ -154,7 +154,7 @@ export function fight(Ctor, bot, seed, maxSeconds = 240, opts = {}) {
   const s = new Ctor(), b = s.boss, p = s.player, I = s.input, r = new Rng(seed * 7919 + 13);
   for (const e of s.enemies) { e.aiEnabled = false; e.health = 0; if (e.body) { e.body.enabled = false; e.body.layer = 0; } } // the arena only
   if (b.rng) b.rng = new Rng(seed * 104729 + 1);
-  Object.assign(p.abilities, { dash: true, chant: true, glide: true });
+  if(!opts.storyOnly)Object.assign(p.abilities, { dash: true, chant: true, glide: true });
   // the Shard arrives as the story brings it: before the Still Mirror the Last Clockmaker has given the last second
   const story = abilitiesBefore(s.data.id); Object.assign(p.abilities, story); if (story.lastSecond) { p.healthMax = Math.max(p.healthMax, 6); p.health = p.healthMax; } // all the story gave before this region (the glass step too)
   if (opts.habits) s.stats.habits = { ...opts.habits }; // the journey the Shattered Vessel learns from (web/game/habits.js); none by default
@@ -168,7 +168,8 @@ export function fight(Ctor, bot, seed, maxSeconds = 240, opts = {}) {
   let t = 0;
   for (let i = 0; i < ticks; i++) {
     const dx = b.x - p.x, dir = Math.sign(dx) || 1, want = new Set(), tap = new Set();
-    play({ s, b, p, r, want, tap, adx: Math.abs(dx), dir, toward: dir > 0 ? 'move_right' : 'move_left', st, t, dt });
+    play({ s, b, p, r, want, tap, adx: Math.abs(dx), dir, toward: dir > 0 ? 'move_right' : 'move_left', st, t, dt, inputOnly:!!opts.inputOnly });
+    if(st.turn){want.clear();tap.clear();want.add(dir>0?'move_right':'move_left');st.turn=false;}
     // { rewind: true }: the last second as an escape, used whenever a blow of the boss is about to land within reach
     if (opts.rewind && p.lastSecond?.ready() && (b.attackPhase === 'active' || /^(strike|slam|slash|bite|lunge|sweep)$/.test(b.state ?? '')) && Math.abs(dx) < 90 && p.invulnerabilityRemaining <= 0) tap.add('rewind');
     for (const k of KEYS) {
@@ -182,8 +183,8 @@ export function fight(Ctor, bot, seed, maxSeconds = 240, opts = {}) {
   return { win: false, time: t, hp: p.health, bossLeft: b.health / b.healthMax, parries, timeout: true, ...(opts.keep ? { scene: s } : {}) };
 }
 
-export function bench(Ctor, bot, n = 12, maxSeconds = 240) {
-  const runs = Array.from({ length: n }, (_, k) => fight(Ctor, bot, k + 1, maxSeconds));
+export function bench(Ctor, bot, n = 12, maxSeconds = 240, opts={}) {
+  const runs = Array.from({ length: n }, (_, k) => fight(Ctor, bot, k + 1, maxSeconds,opts));
   const wins = runs.filter((q) => q.win), losses = runs.filter((q) => !q.win), avg = (xs, f) => xs.length ? xs.reduce((a, q) => a + f(q), 0) / xs.length : NaN;
   return { n, wins: wins.length, time: avg(wins, (q) => q.time), hp: avg(wins, (q) => q.hp), bossLeft: avg(losses, (q) => q.bossLeft), dealt: avg(runs, (q) => 1 - q.bossLeft), timeouts: runs.filter((q) => q.timeout).length, parries: avg(runs, (q) => q.parries) };
 }

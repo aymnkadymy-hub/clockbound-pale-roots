@@ -1,3 +1,4 @@
+import {BossMilestones} from './boss_milestones.js';
 // Region scenes: The Forgotten Clockworks (forgotten_clockworks.tscn + region.gd, waypoint.gd
 // state, depth_layer.gd positions, region_overlay.gd data) and any region built from the same
 // data shape (checkpoints, an optional relic, a relay/gate that needs every enemy dead).
@@ -14,6 +15,8 @@ import { Soul } from './soul.js';
 import { CLOCKWORKS_STORY } from './data/clockworks_story.js';
 import { installLadder } from './boss_ladder.js';
 import { PROJECT } from './project.js';
+import {ArenaSeal} from './arena_seal.js';
+import {CLOCK_HEAL_LIMIT,clockId,healRemaining,captureCheckpoint,restoreOrdinaryEnemies,restorePlayerHealth} from './checkpoint_state.js';
 
 export class Waypoint {
   constructor(d) { this.name = d.name; this.x = d.x; this.y = d.y; this.kind = d.kind; this.title = d.title; this.activated = false; this.nearby = false; this._clock = 0; }
@@ -41,6 +44,8 @@ export class RegionScene extends Scene {
     /** the broken souls: quiet characters who speak when asked */
     this.souls = (data.souls ?? []).map((d) => new Soul(d));
     this.activeCheckpoint = null; this.memoryFound = false; this.completed = false;
+    this.clockHealUses=Object.create(null);this.checkpointState=null;
+    if(!data.parity)this.player.onFall=()=>this.restoreFromFall();
     /** the gate's memory: every enemy it requires that has been beaten (or fell out of the world) */ this.gateKills = new Set();
     this._deathDelay = -1; this._nearby = null;
     this.depthPositions = (data.depth ?? []).map(() => [0, 0]);
@@ -61,12 +66,13 @@ export class RegionScene extends Scene {
         if (b.active && !this.shardInArena()) { b.emit('effect', 'parry', [b.x, b.y - 20], 0); b.emit('out_of_arena'); return false; }
         return receive(damage, source, kind);
       };
-      this.boss = b; this.steppers.push(b); this.addToGroup(b, 'attack_targets'); this.addToGroup(b, 'enemies'); this.addToGroup(b, 'boss');
+      this.boss = b; this.arenaSeal=!data.parity?new ArenaSeal(this):null;this.bossMilestones=!data.parity?new BossMilestones(this,b):null; this.steppers.push(b); this.addToGroup(b, 'attack_targets'); this.addToGroup(b, 'enemies'); this.addToGroup(b, 'boss');
       b.on('effect', (kind, at, dir) => { this.effects.burst(at, kind, dir); this.events.emit('effect', kind, at, dir); });
-      b.on('landed', (shake) => { if (this.player.cameraShakeEnabled) this.player._cameraShake = Math.max(this.player._cameraShake, shake); });
-      b.on('triggered', () => { this.hud.focusOn(b); this.hud.showMessage(this.messages.bossIntro ?? 'crypt.msg.boss_intro', 6); });
+      b.on('landed', (shake) => { if(b.type==='bellknight'&&b.state==='stunned')this.arenaSeal?.noteEntryImpact(); if (this.player.cameraShakeEnabled) this.player._cameraShake = Math.max(this.player._cameraShake, shake); });
+      b.on('triggered', () => { this.arenaSeal?.tryClose();this.bossMilestones?.arm();this.hud.focusOn(b); this.hud.showMessage(this.messages.bossIntro ?? 'crypt.msg.boss_intro', 6); });
+      b.on('damaged',()=>this.bossMilestones?.damaged());
       b.on('phase', (n) => this.hud.showMessage(n === 3 && this.messages.bossPhase3 ? this.messages.bossPhase3 : this.messages.bossPhase ?? 'crypt.msg.boss_phase', 5));
-      b.on('defeated', () => { this.stats.kills++; this.hud.showMessage(this.messages.bossDead ?? 'crypt.msg.boss_dead', 6); }); // a boss counts among the journey's kills
+      b.on('defeated', () => { this.arenaSeal?.open();this.bossMilestones?.defeated();this.stats.kills++; this.hud.showMessage(this.messages.bossDead ?? 'crypt.msg.boss_dead', 6); }); // a boss counts among the journey's kills
       b.on('first_light', () => this.hud.showMessage(this.messages.firstLight ?? 'crypt.msg.first_light', 9));
       b.on('reward', () => this.hud.showMessage(this.messages.firstLight ?? 'crypt.msg.first_light', 9));
       b.on('organ', (pitch, beat) => this.events.emit('organ', pitch, beat, b.x));
@@ -82,7 +88,7 @@ export class RegionScene extends Scene {
       };
       b.on('organ_break', () => this.events.emit('organ_break', b.x));
     }
-    this.player.on('died', () => { this._deathDelay = 1.4; });
+    this.player.on('died', () => { this.arenaSeal?.open();this.bossMilestones?.disarm();this._deathDelay = 1.4; });
     for (const h of this.enemies) h.on('defeated', () => this.hud.showMessage(this.messages.released, 6));
     this.hud.showMessage(this.messages.intro, 7);
     const bridge = this.solid('MemoryBridge');
@@ -113,6 +119,7 @@ export class RegionScene extends Scene {
   get target() { return this.dummy; }
 
   physicsProcess(dt) {
+    this.arenaSeal?.sync();
     if (this.timeStop <= 0) this._stepThinIce(dt);
     this._rememberGateKills();
     if (this.input.justPressed('restart')) this.restoreAtAnchor();
@@ -141,6 +148,7 @@ export class RegionScene extends Scene {
   }
 
   processExtra(dt) {
+    this.arenaSeal?.sync();
     for (const w of this.waypoints) w.process(dt);
     for (const s of this.souls) s.process(dt);
     const [cx, cy] = this.camera.center();
@@ -171,10 +179,18 @@ export class RegionScene extends Scene {
     if (this.checkpoints.includes(point)) {
       this.activeCheckpoint = point; point.activated = true;
       p.spawnPosition = [point.x - 60, point.y - 26];
-      p.health = p.healthMax; p.emit('health_changed', p.health, p.healthMax);
+      const id=clockId(this,point),remainingBefore=healRemaining(this,point);
+      // A charge is spent only on an actual restorative use; saving at full HP
+      // or after the two charges are spent still records checkpoint progress.
+      const healed=this.data.parity || (p.health<p.healthMax&&remainingBefore>0);
+      if(healed){
+        if(!this.data.parity)this.clockHealUses[id]=CLOCK_HEAL_LIMIT-remainingBefore+1;
+        p.health=p.healthMax;p.emit('health_changed',p.health,p.healthMax);
+      }
+      if(!this.data.parity)this.checkpointState=captureCheckpoint(this,point);
       this.effects.burst([point.x, point.y - 100], 'dash_start', 1);
       this.hud.showMessage('msg.anchored', 5, { title: 'wp.title.' + point.name });
-      this.signals.emit('checkpoint_activated', point);
+      this.signals.emit('checkpoint_activated',point,{healed,remaining:healRemaining(this,point)});
       return true;
     }
     if (point === this.relic && this.relic && !this.memoryFound) {
@@ -227,12 +243,27 @@ export class RegionScene extends Scene {
     return true;
   }
 
+  checkpointHealRemaining(point){return this.data.parity?null:healRemaining(this,point);}
+
+  // The original fall reset is distinct from death/retry: it respawns the
+  // Shard without resetting a live boss. Restore checkpoint enemies/HP, but
+  // retain the boss attempt and its already consumed recovery milestones.
+  restoreFromFall(){
+    this.arenaSeal?.open();this.player.respawn();
+    restoreOrdinaryEnemies(this,this.checkpointState);
+    if(this.checkpointState)restorePlayerHealth(this,this.checkpointState.health);
+  }
+
   restoreAtAnchor() {
+    this.arenaSeal?.open();this.bossMilestones?.disarm();
     for (const s of this.world.solids) if (s.thin && !s.enabled) { s.enabled = true; s.visible = true; s._stand = 0; } // the ice mends with the rest of the world
     this._deathDelay = -1;
     // a boss beaten before its gate is opened stays beaten (and its gift waits on the floor): a death or R on the way to
     // the relay must not cost the fight; once the gate is open, R replays the fight as before
-    this.player.respawn(); for (const h of this.enemies) if (h.resetEnemy) h.resetEnemy(); if (this.boss && !(this.boss.health <= 0 && !this.completed)) this.boss.reset(); this.dummy.resetTarget(); this.effects.clearAll(); this.hud.clearFocus();
+    this.player.respawn();
+    if(this.data.parity)for(const h of this.enemies)h.resetEnemy?.();
+    else {restoreOrdinaryEnemies(this,this.checkpointState);if(this.checkpointState)restorePlayerHealth(this,this.checkpointState.health);}
+    if (this.boss && !(this.boss.health <= 0 && !this.completed)) this.boss.reset(); this.dummy.resetTarget(); this.effects.clearAll(); this.hud.clearFocus();
     this.hud.showMessage('msg.returned', 4, { title: this.activeCheckpoint ? 'wp.title.' + this.activeCheckpoint.name : 'msg.the_entrance' });
   }
 }

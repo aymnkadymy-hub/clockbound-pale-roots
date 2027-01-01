@@ -1,7 +1,9 @@
 // Save games: a small JSON snapshot (scene, checkpoint, abilities, region flags, stats),
 // encoded as a portable "save code" with a checksum, stored in localStorage by the browser
 // layer. Pure functions here; nothing touches the DOM.
-export const SAVE_VERSION = 2;
+import {copyHealUses,validCheckpoint,restoreOrdinaryEnemies,restorePlayerHealth} from './checkpoint_state.js';
+export const SAVE_VERSION = 3;
+const supportedVersion=v=>v===2||v===SAVE_VERSION;
 export const STORAGE_KEY = 'clockbound.save.v2';
 
 function fnv32(s) { let h = 0x811c9dc5; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; } return h.toString(16).padStart(8, '0'); }
@@ -15,6 +17,9 @@ export function snapshot(scene, extra = {}) {
     v: SAVE_VERSION,
     scene: scene.data.id ?? scene.data.name,
     checkpoint: scene.activeCheckpoint ? scene.activeCheckpoint.name : null,
+    health:scene.player.health,
+    clockHealUses:{...copyHealUses(scene.clockHealUses)},
+    checkpointState:scene.checkpointState?{...scene.checkpointState,defeated:[...scene.checkpointState.defeated]}:null,
     abilities: { ...scene.player.abilities },
     flags: {
       memoryFound: !!scene.memoryFound,
@@ -32,8 +37,10 @@ export function snapshot(scene, extra = {}) {
 
 /** Apply a snapshot to a freshly built scene of the same id. @returns {boolean} applied */
 export function restore(scene, save) {
-  if (!save || save.v !== SAVE_VERSION) return false;
+  if (!save || !supportedVersion(save.v)) return false;
   if (save.abilities) Object.assign(scene.player.abilities, save.abilities);
+  if(scene.player.abilities.lastSecond){scene.player.healthMax=Math.max(scene.player.healthMax,6);scene.player.health=scene.player.healthMax;}
+  if(!scene.data.parity&&scene.clockHealUses)scene.clockHealUses=copyHealUses(save.v===3?save.clockHealUses:null);
   if (save.stats) Object.assign(scene.stats, save.stats);
   const flags = save.flags ?? {};
   if (flags.memoryFound && scene.relic) {
@@ -58,8 +65,13 @@ export function restore(scene, save) {
   }
   if (save.checkpoint && scene.checkpoints) {
     const cp = scene.checkpoints.find((c) => c.name === save.checkpoint);
-    if (cp) { scene.activeCheckpoint = cp; cp.activated = true; scene.player.spawnPosition = [cp.x - 60, cp.y - 26]; scene.player.respawn(); }
+    if (cp) { scene.activeCheckpoint = cp; cp.activated = true; scene.player.spawnPosition = [cp.x - 60, cp.y - 26]; scene.player.respawn();
+      if(!scene.data.parity&&save.v===3){scene.checkpointState=validCheckpoint(scene,cp,save.checkpointState);if(scene.checkpointState){restoreOrdinaryEnemies(scene,scene.checkpointState,{resetOthers:false});restorePlayerHealth(scene,scene.checkpointState.health);}}
+    }
   }
+  // Saves without an anchor preserve their saved health on reload, rather than
+  // silently treating a browser reload as a new-stage heal. Legacy saves keep baseline behavior.
+  if(save.v===3&&!scene.data.parity&&!scene.checkpointState)restorePlayerHealth(scene,save.health);
   return true;
 }
 
@@ -73,7 +85,7 @@ export function decode(code) {
     const json = b64dec(code.slice(0, i));
     if (fnv32(json) !== code.slice(i + 1)) return null;
     const save = JSON.parse(json);
-    return save && save.v === SAVE_VERSION ? save : null;
+    return save && supportedVersion(save.v) ? save : null;
   } catch { return null; }
 }
 

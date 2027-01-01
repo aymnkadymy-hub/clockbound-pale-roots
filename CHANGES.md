@@ -1,5 +1,16 @@
 # Changes
 
+## Mobile V2.6 (2027-01-01)
+
+- Five distinct arena entrance animations and short original procedural sound effects, with matching collision and reduced-motion support. The original score and previous sound presets remain intact.
+- Verified 123 automated Node.js tests and 3,000 matched V2.5-to-V2.6 simulation ticks across five boss scenes. Actual phone playthrough remains pending.
+
+## Mobile V2.5 (2027-01-01)
+
+- Two checkpoint heals per clock per journey, and exact checkpoint restoration of ordinary-enemy defeat state and HP. Saving at full health does not consume a heal.
+- Five physical arena seals. One HP is restored at 75%, 50%, 25% remaining boss health, and true defeat, each once per attempt.
+- Scoped Bell-Knight and Shattered Vessel benchmarks demonstrated winning input sequences. No full human playthrough or all-five-boss win claim.
+
 ## Mobile V2.4 (2027-01-01)
 
 - Simplified Play or Continue and optional settings. Sound defaults on, with a user-gesture fallback when autoplay is blocked.

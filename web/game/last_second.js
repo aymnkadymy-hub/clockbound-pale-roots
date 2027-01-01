@@ -6,7 +6,6 @@
 // back is clear, and when there is none it fizzles. A golden after-image shows where it would go (game_renderer.js),
 // a medallion when it is ready (hud_view.js). Installed by the story scenes on their Shard only: never in the Godot
 // parity scenes, never on the Shattered Vessel (a Player too, which has its own Scene-less input).
-import { LAYER } from '../../engine/core/physics.js';
 import { overlaps } from '../../engine/core/geom.js';
 
 /** window: how far back (s); cooldown: between two (s); shield: no harm on arrival (s); minBack: the least it goes
@@ -25,7 +24,7 @@ export function installLastSecond(scene) {
   /** Where a rewind now would take the Shard (the oldest moment held), or null. */
   ls.ghost = () => ls.trail[0] ?? null;
   ls.clear = () => { ls.trail.length = 0; };
-  const blocked = (x, y, hh) => scene.world.solidsFor(LAYER.WORLD).some((s) => !s.oneWay && overlaps({ cx: x, cy: y, hw: p.body.hw, hh }, s));
+  const blocked = (x, y, hh) => scene.world.solidsFor(p.body.mask).some((s) => !s.oneWay && overlaps({ cx: x, cy: y, hw: p.body.hw, hh }, s));
   /** The way from now back to then, checked every few pixels with the lower of the two bodies, and the place itself. */
   const clear = (now, then) => {
     const d = Math.hypot(then.x - now.x, then.y - now.y), n = Math.max(1, Math.ceil(d / LAST_SECOND.step)), hh = Math.min(now.hh, then.hh);

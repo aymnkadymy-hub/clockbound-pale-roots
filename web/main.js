@@ -149,7 +149,7 @@ function startScene(id, options = {}) {
   if (options.save && scene.completed && endsTheStory(id)) scene.startEnding?.({ at: 'card' }); // a reload after the end: the card, and a new journey
   if(options.natural)acquisition.naturalCarry(scene.player.abilities);else acquisition.seed(scene.player.abilities);
   bossClock.reset(scene);
-  if (scene.player.abilities.lastSecond) { scene.player.healthMax = Math.max(scene.player.healthMax, 6); scene.player.health = scene.player.healthMax; } // the Clockmaker's last second
+  if (scene.player.abilities.lastSecond) { scene.player.healthMax = Math.max(scene.player.healthMax, 6); if(!options.save||!resumedSave)scene.player.health=scene.player.healthMax; } // the Clockmaker's last second
   renderer = new GameRenderer(document, scene, { assetBase, viewport: PROJECT.viewport, lang: displayLang, rig, mobileFraming: mobile });
   stage.appendChild(renderer.r.root);
   step = new FixedTimestep(scene.dt, 0.25);
@@ -159,7 +159,7 @@ function startScene(id, options = {}) {
   const sceneRef = scene;
   const persist = () => scene === sceneRef && saveProgress(snapshot(sceneRef, { lang, now: Date.now(), build: BUILD }));
   if (scene.signals) {
-    scene.signals.on('checkpoint_activated', persist);
+    scene.signals.on('checkpoint_activated', (_point,details={})=>{if(scene!==sceneRef)return;const ok=persist();sceneRef.hud.showMessage(details.healed?(ok?'Health restored. Progress saved.':'Health restored. Could not save.'):(ok?'Progress saved.':'Could not save.'),5);});
     scene.signals.on('relic_recovered', persist);
     scene.signals.on('ability_granted',gift=>{if(scene===sceneRef)acquisition.acquire(gift,sceneRef.player.abilities);});
     scene.signals.on('relay_restored', ({source}={}) => {
@@ -313,7 +313,7 @@ function togglePanel() {
   panel.querySelector('#loadbtn').onclick = () => {
     const s = decode(panel.querySelector('#loadcode').value);
     if (!s) { panel.querySelector('#loadmsg').textContent = 'Invalid code.'; return; }
-    saveProgress(s); carried = { abilities: { ...s.abilities }, stats: s.stats }; togglePanel(); startScene(s.scene, { save: s });
+    saveProgress(s); carried = { abilities: { ...s.abilities }, stats: s.stats, clockHealUses:s.clockHealUses }; togglePanel(); startScene(s.scene, { save: s });
   };
 }
 

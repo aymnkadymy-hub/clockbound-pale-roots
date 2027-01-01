@@ -90,7 +90,11 @@ export function motherWeaverParts(p = {}) {
   // eight legs: long, jointed, glassy at the joints
   for (let i = 0; i < 4; i++) {
     const side = i < 2 ? -1 : 1, k = i % 2, a = Math.sin(clock * (phase2 ? 7 : 2) + i) * (phase2 ? 10 * crawling + 2 : 3);
-    const hip = [side * 26, -10 + k * 10], knee = [side * (60 + k * 10), -46 + k * 12 + a], foot = [side * (84 + k * 14), 30 + (k ? 0 : 4)];
+    // An optional presentation-only gate pull, supplied only during the
+    // original safe roost intro. Two outer limbs reach for the silk then draw
+    // back. Default source/export poses and all combat poses are unchanged.
+    const pull=state==='intro'&&k===1?Math.max(0,Math.min(1,p.gatePull??0)):0;
+    const hip = [side * 26, -10 + k * 10], knee = [side * (60 + k * 10+12*pull), -46 + k * 12 + a-11*pull], foot = [side * (84 + k * 14+24*pull), 30 + (k ? 0 : 4)-48*pull];
     s += stroke(`M${f(hip[0])},${f(hip[1])} L${f(knee[0])},${f(knee[1])} L${f(foot[0])},${f(foot[1])}`, INK, 6.5) + stroke(`M${f(hip[0])},${f(hip[1])} L${f(knee[0])},${f(knee[1])} L${f(foot[0])},${f(foot[1])}`, leg, 4) + circle(knee, 3.2, GLASS_L);
   }
   // abdomen with egg sacs, cephalothorax, the human face

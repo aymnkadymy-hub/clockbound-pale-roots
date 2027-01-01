@@ -63,6 +63,13 @@ const SOUNDS = {
   light: () => fadeOut(gen(1.4, 13, (t) => { const n = Math.min(3, Math.floor(t / 0.18)); const hz = [659, 784, 988, 1319][n]; return (tone(t, hz) + 0.25 * tone(t, hz * 2) + 0.1 * tone(t, hz * 3)) * swell(t - n * 0.18, 0.01) * dec(t - n * 0.18, 0.45) * 0.55; }), 0.06),
   gate: () => fadeOut(gen(2.2, 14, (t) => partials(t, [[98, 0.6, 1.1], [147, 0.35, 0.9], [294, 0.25, 0.6], [220, 0.2, 0.7]]) * swell(t, 0.01)), 0.15),
   // bosses
+  // Five distinct mechanical/nonverbal gate cues. No tune or spoken words;
+  // short filtered noise textures fit the original procedural SFX workflow.
+  gate_bellknight: () => fadeOut(mix(thump(45,0.12,701,0.65),bandpass(gen(0.65,702,(t,i,r)=>r.next()*Math.exp(-t/.21)*(0.3+0.7*Math.abs(Math.sin(TAU*17*t)))),950,0.9),0.65),0.06),
+  gate_valerian: () => fadeOut(mix(bandpass(gen(0.72,703,(t,i,r)=>r.next()*Math.sin(Math.PI*t/.72)**1.5*(0.45+0.55*Math.abs(Math.sin(TAU*3.4*t)))),440,1.1),breath(0.64,704,170,1400,.25),.45),.08),
+  gate_motherweaver: () => fadeOut(mix(bandpass(gen(.88,705,(t,i,r)=>r.next()*Math.sin(Math.PI*t/.88)*(0.3+0.7*Math.abs(Math.sin(TAU*9*t)))),1550,1.4),breath(.82,706,750,3400,.38),.5),.08),
+  gate_clockmaker: () => fadeOut(mix(gen(.83,707,(t,i,r)=>{const k=t<.24?t:t<.52?t-.24:t-.52;return r.next()*Math.exp(-k/.025)*(t<.24?.8:t<.52?.48:.36);}),lowpass(gen(.83,708,(t,i,r)=>r.next()*Math.sin(Math.PI*t/.83)*.35),620),.65),.06),
+  gate_vessel: () => fadeOut(mix(highpass(gen(.72,709,(t,i,r)=>r.next()*Math.exp(-t/.09)*(Math.abs(r.next())>.82?1:.18)),1450),bandpass(gen(.72,710,(t,i,r)=>r.next()*Math.sin(Math.PI*t/.72)**2*(.55+.45*Math.abs(Math.sin(TAU*5.2*t)))),720,1.0),.46),.075),
   slam: () => fadeOut(mix(mix(thump(48, 0.3, 15, 0.7), lowpass(gen(0.5, 115, (t, i, r) => r.next() * dec(t, 0.1)), 600), 0.6), gen(0.7, 215, (t) => partials(t, [[196, 0.25, 0.35], [294, 0.15, 0.3]])), 1), 0.05),
   shockwave: () => fadeOut(lowpass(gen(0.8, 16, (t, i, r) => r.next() * dec(t, 0.35)), 110), 0.1),
   scream: () => fadeOut(mix(bandpass(gen(1.0, 17, (t, i, r) => r.next() * Math.sin(Math.PI * Math.min(1, t / 1.0))), 1200, 1.2), gen(1.0, 117, (t) => tone(t, 700 - 350 * t) * dec(t, 0.5) * 0.3), 1), 0.05),

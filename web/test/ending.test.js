@@ -60,7 +60,7 @@ test('The end of the journey', () => {
 
   // the real path: the Vessel beaten in a fight, a walk to the Still Heart, E
   let won = null;
-  for (let seed = 1; seed <= 8 && !won; seed++) { const r = fight(MirrorScene, 'expert', seed, 240, { keep: true }); if (r.win) won = r; }
+  for (let seed = 1; seed <= 8 && !won; seed++) { const r = fight(MirrorScene, 'expert', seed, 240, { keep: true, storyOnly:true, rewind:true }); if (r.win) won = r; }
   check(!!won, 'The expert bot beats the Shattered Vessel in one of eight seeded fights');
   if (!won) { c.finish(); return; }
   const s = won.scene, p = s.player;

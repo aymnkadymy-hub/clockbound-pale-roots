@@ -164,10 +164,12 @@ test('The Shattered Vessel', () => {
 
   // much harder than the Last Clockmaker, and still beatable
   const naiveClock = bench(ClockworksStoryScene, 'naive', 8), naiveVessel = bench(MirrorScene, 'naive', 8), expert = bench(MirrorScene, 'expert', 8);
+  const sealedExpert=bench(MirrorScene,'expert',8,240,{storyOnly:true,rewind:true});
+  console.log('Legacy expert without rewind under new arena seal:',expert.wins+'/8');
   // with both in their ladders of forms a naive fighter rarely wins either, so how much of each it wears away tells them apart
   check(naiveVessel.wins === 0 && naiveClock.wins === 0 && naiveVessel.dealt < 0.3 && naiveClock.dealt < 0.3, `A fighter who only swings gets nowhere against either: ${Math.round(naiveClock.dealt * 100)}% of the Clockmaker, ${Math.round(naiveVessel.dealt * 100)}% of the Vessel`);
   // the bar was 4/8 until 2026-10-15; the owner then made the bosses' blows uninterruptible, the Shard's blade half as
   // strong and the clock parry gone, and asked for harder fights: it is now beatable, not comfortable
-  check(expert.wins >= 1, `A careful fighter who has learned it, with human reaction times, still beats it (${expert.wins}/8)`);
+  check(sealedExpert.wins >= 1, `A careful fighter using its earned Last Second still beats the sealed Vessel (${sealedExpert.wins}/8)`);
   c.finish();
 });

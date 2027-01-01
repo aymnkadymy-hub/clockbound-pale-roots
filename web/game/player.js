@@ -249,16 +249,23 @@ export class Player extends Emitter {
       this._stepRemaining = 0.16;
     }
     if (this.attackElapsed > this._previousAttackElapsed && this._previousAttackElapsed < this._swingWindup + this._swingActive && this.attackElapsed >= this._swingWindup) this._checkAttackHits();
-    if (b.cy > this.killY) this.respawn();
+    if (b.cy > this.killY) { if(this.onFall)this.onFall();else this.respawn(); }
     this._updateAnimationState();
+  }
+
+  /** A closed arena seal takes precedence over a coincident climbable wall. */
+  _sealedSide(side) {
+    if(!side||this.body.mask===LAYER.WORLD)return false;
+    const b=this.body,face=b.cx+side*b.hw;
+    return this.world.solidsFor(b.mask).some(s=>s.noClimb&&Math.abs((side>0?s.cx-s.hw:s.cx+s.hw)-face)<=4&&b.cy+b.hh>s.cy-s.hh&&b.cy-b.hh<s.cy+s.hh);
   }
 
   /** Is a wall flush against the body on `side` (-1 left, +1 right)? Returns the side or 0. */
   _probeWall(side) {
-    if (!side) return 0;
+    if (!side||this._sealedSide(side)) return 0;
     const b = this.body, faceX = b.cx + side * b.hw;
     for (const s of this.world.solidsFor(LAYER.WORLD)) {
-      if (!s.enabled) continue;
+      if (!s.enabled||s.noClimb) continue;
       const edge = side > 0 ? s.cx - s.hw : s.cx + s.hw;
       if (Math.abs(edge - faceX) > 2.5) continue;
       if (b.cy + b.hh - 2 <= s.cy - s.hh || b.cy - b.hh + 2 >= s.cy + s.hh) continue; // no vertical overlap
@@ -283,10 +290,10 @@ export class Player extends Emitter {
   /** Ledge mantle: touching a wall whose top is about chest height, with room above, climbs onto it. */
   _tryMantle(preferred = 0) {
     const b = this.body, side = b.onWall ? -b.wallNormalX : preferred; // the wall is on this side
-    if (!side) return false;
+    if (!side||this._sealedSide(side)) return false;
     const faceX = b.cx + side * b.hw, top = b.cy - b.hh;
     for (const s of this.world.solidsFor(LAYER.WORLD)) {
-      if (!s.enabled) continue;
+      if (!s.enabled||s.noClimb) continue;
       const edge = side > 0 ? s.cx - s.hw : s.cx + s.hw;
       if (Math.abs(edge - faceX) > 2.5) continue;
       const ledge = s.cy - s.hh;

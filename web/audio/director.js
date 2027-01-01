@@ -88,9 +88,30 @@ export class AudioDirector {
       offs.push(scene.signals.on('relay_restored', () => this.play('gate', scene.player.x)));
     }
     if (scene.boss) {
-      offs.push(scene.boss.on('landed', () => this.play('shockwave', scene.boss.x, { gain: 0.8 })));
+      let gateCueArmed=false, gateCuePlayed=false;
+      const gateSounds={bellknight:'gate_bellknight',valerian:'gate_valerian',motherweaver:'gate_motherweaver',clockmaker:'gate_clockmaker',vessel:'gate_vessel'};
+      const playGate=()=>{if(gateCuePlayed)return;gateCuePlayed=true;if(this.userActivated&&this.enabled&&this.ctx?.state==='running'&&scene.boss.active&&scene.arenaSeal?.closed){
+        this.play(gateSounds[scene.boss.type],scene.boss.x,{gain:0.32,jitter:false});
+      }};
+      offs.push(scene.boss.on('landed', () => {
+        this.play('shockwave', scene.boss.x, { gain: 0.8 });
+        if(gateCueArmed&&scene.boss.type==='bellknight'&&scene.boss.state==='stunned'){gateCueArmed=false;playGate();}
+      }));
       offs.push(scene.boss.on('phase', () => this.play('scream', scene.boss.x)));
-      offs.push(scene.boss.on('triggered', () => { this.play('silk', scene.boss.x); this.music?.setIntensity(1); }));
+      if(scene.arenaSeal&&gateSounds[scene.boss.type]){
+        offs.push(scene.signals.on('arena_sealed',boss=>{
+          if(boss!==scene.boss||gateCuePlayed)return;
+          // Normal Knight entry waits for its real first landing. If the Shard
+          // enters the court only after the boss has landed, close at once.
+          gateCueArmed=boss.type==='bellknight'&&['hanging','drop'].includes(boss.state);
+          if(!gateCueArmed)playGate();
+        }));
+      }
+      offs.push(scene.boss.on('triggered', () => {
+        if(!scene.arenaSeal||!gateSounds[scene.boss.type])this.play('silk', scene.boss.x);
+        this.music?.setIntensity(1);
+      }));
+      offs.push(scene.player.on('respawned',()=>{gateCueArmed=false;gateCuePlayed=false;}));
       offs.push(scene.boss.on('defeated', () => this.music?.setIntensity(0)));
       offs.push(scene.boss.on('reward', () => this.play('light', scene.boss.x)));
     }

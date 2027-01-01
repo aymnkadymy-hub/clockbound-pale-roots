@@ -33,6 +33,7 @@ import { biomeOf } from './world/biomes.js';
 import { FORM_LOOK, formDefs, formHalo, formHaloOuter, formCocoon, formScale } from '../../svg/src/boss_forms.js';
 import { TRANSFORM_SECONDS, VOLLEY_TELL, BURST } from '../game/boss_ladder.js';
 
+import {arenaSealMarkup} from './arena_seal_art.js';
 import { MobileFraming } from './mobile_framing.js';
 
 const f = (v) => (Math.round(v * 100) / 100).toString();
@@ -52,6 +53,7 @@ export class GameRenderer {
     this.scene = scene; this.lang = opts.lang ?? 'en'; this.rig = opts.rig ?? 'shard'; // 'shard' (the compact Mended Shard, default since 2026-10-15), 'mended' (its taller fourth design), 'vessel' (the Shattered Vessel, now the final boss), 'obsidian' or 'classic'
     this.r = new SvgRenderer(doc, { viewport: opts.viewport ?? [1152, 648], clearColor: scene.data.clearColor });
     this.painted = new Painted(opts.assetBase ?? '');
+    this.reducedMotion=typeof matchMedia==='function'&&matchMedia('(prefers-reduced-motion: reduce)').matches;
     this.mobileCamera = opts.mobileFraming ? new MobileFraming(this.r.viewport) : null;
     const r = this.r, d = scene.data, P = this.painted;
     const clockworks = !!d.depth; // region scenes share the painted environment
@@ -78,6 +80,7 @@ export class GameRenderer {
       r.layer('architecture', { html: (d.architecture ?? []).filter((a) => a.kind === 5).map((a) => landmarkArt(theme, a, null, ceilingOver(a))).join('') + arenaArt(theme, d.boss ? { ...d.boss, type: d.boss.type ?? 'bellknight' } : null, d, solids) });
       r.layer('supports', { html: art.supports });
       r.layer('terrain', { html: art.terrain + floorProps(this.terrainPlan, d, theme) });
+      if(scene.arenaSeal){r.layer('arena-seals');const reduce=this.reducedMotion;r.dynamic('arena-seals','arena-seal',()=>{const html=arenaSealMarkup(scene.arenaSeal,theme,scene.tickCount,scene.dt,{reduced:reduce});return {display:!!html,html};});}
       for (const t of d.terrain.filter((t) => t.thin)) {
         const solid = scene.solid(t.name);
         r.dynamic('terrain', 'ice-' + t.name, () => {
@@ -227,8 +230,10 @@ export class GameRenderer {
     const label = t(this.lang, w.promptKey()), rtl = isRtl(this.lang);
     if (!label) return '';
     // a small key cap, nothing more
-    const width=this.lang==='en-touch'?Math.max(22,label.length*8+12):22;
-    return `<rect x="${-width/2}" y="20" width="${width}" height="22" rx="4" fill="rgba(5,9,14,0.7)" stroke="#9c8552" stroke-width="0.9"/>` + svgText(0, 36, label, 13, '#d9c391', 'middle', rtl);
+    const uses=w.kind===0?this.scene.checkpointHealRemaining?.(w):null;
+    const heal=uses==null?'':uses===0?'No healing left':`Heal: ${uses}/2`;
+    const width=Math.max(this.lang==='en-touch'?Math.max(22,label.length*8+12):22,heal?heal.length*7+12:0);
+    return `<rect x="${-width/2}" y="20" width="${width}" height="${heal?38:22}" rx="4" fill="rgba(5,9,14,0.7)" stroke="#9c8552" stroke-width="0.9"/>` + svgText(0, 36, label, 13, '#d9c391', 'middle', rtl)+(heal?svgText(0,51,heal,11,'#e4e9dd','middle',false):'');
   }
 
   dummyLabel() {
@@ -331,7 +336,13 @@ export class GameRenderer {
   motherWeaverFrame() {
     const b = this.scene.boss;
     if (!this.inView(b.x, 700) && !b.webs.length) return { display: false };
-    const q = motherWeaverParts(b.pose());
+    const pose=b.pose(),seal=this.scene.arenaSeal;
+    const reduced=this.reducedMotion;
+    if(!reduced&&seal?.closed&&b.state==='intro'){
+      const t=Math.max(0,Math.min(1,(this.scene.tickCount-seal.closedTick)*this.scene.dt/1.04));
+      pose.gatePull=Math.sin(Math.PI*t);
+    }
+    const q = motherWeaverParts(pose);
     const webs = b.webs.map((w) => `<g transform="translate(${f(w.x - b.x)},${f(b.floorTop - b.y)})">${webMarkup(w.w, w.life)}</g>`).join('');
     const reward = b.reward && !b.reward.collected ? `<g transform="translate(${f(b.reward.x - b.x)},${f(b.reward.y - b.y)})"><circle r="${f(10 + Math.sin(b.reward.clock * 0.15) * 3)}" fill="#b9a9c8" fill-opacity="0.5"/><circle r="4" fill="#fff"/></g>` : '';
     const inner = q.ashes ? `<g>${q.ashes}</g>` : `<g transform="${q.bodyTransform}">${q.body}</g>`;

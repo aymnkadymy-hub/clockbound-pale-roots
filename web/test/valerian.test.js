@@ -18,9 +18,12 @@ test('Valerian and the Crystal Theatre', () => {
   const c = new Checks('Valerian');
   const check = (ok, d) => c.check(ok, d);
   check(assertValid(THEATRE).every((i) => i.severity !== 'error'), 'Theatre data validates');
-  const sealed = solveReachability(() => new TheatreScene());
+  // Check the original terrain after Valerian's victory, when the new
+  // combat seal is open. The glass gate is still locked until Chant.
+  const wonScene=()=>{const s=new TheatreScene();s.boss.health=0;s.boss.state='dead';s.boss.body.enabled=false;return s;};
+  const sealed = solveReachability(wonScene);
   check(sealed.reachable.has('Dais') && sealed.reachable.has('Apron') && !sealed.reachable.has('Wings'), 'The dais and the apron are reachable; the wings behind the glass wall are not');
-  const open = solveReachability(() => { const s = new TheatreScene(); s.solid('GlassWall').enabled = false; return s; });
+  const open = solveReachability(() => { const s = wonScene(); s.solid('GlassWall').enabled = false; return s; });
   check(open.reachable.has('Wings'), 'With the glass wall gone the wings are reachable');
   { const w = new TheatreScene(); settle(w, 1990, 674, 1); w.input.press('move_right'); w.frames(90);
     check(w.player.x < 2025 - 14 + 0.01, 'The glass wall stops the Shard before the stage door'); }
