@@ -16,7 +16,6 @@ h1{font:normal clamp(34px,7vw,61px)/.94 Georgia,serif;color:#f1e7d1;margin:8px 0
 .touch-left{left:5px}.touch-right{right:5px}
 .touch-button,.touch-option{display:flex;flex-direction:column;align-items:center;justify-content:center;color:#f3ebdb;background:#101c28da;border:1px solid #b29867;border-radius:9px;min-width:44px;min-height:44px;width:var(--button);height:var(--button);pointer-events:auto;touch-action:none;box-shadow:0 2px 8px #000a;padding:2px;line-height:1}
 .touch-button.held,.touch-option:active{background:#d8b77a;color:#080e16;border-color:#fff2c0}.touch-icon{font-size:clamp(17px,3.4vmin,25px);font-weight:650}.touch-label{font-size:clamp(9px,1.6vmin,11px);margin-top:3px;letter-spacing:.01em;font-weight:650}.touch-primary{height:var(--main);border-width:2px}
-.touch-left [data-action=left]{grid-column:1;grid-row:1}.touch-left [data-action=right]{grid-column:2;grid-row:1}
 .touch-right [data-action=dash]{grid-row:2;grid-column:1}.touch-right [data-action=guard]{grid-row:2;grid-column:3}.touch-right [data-action=chant]{grid-row:2;grid-column:2}.touch-right [data-action=interact]{grid-row:1;grid-column:2}
 .touch-right [data-action=rewind]{grid-row:1;grid-column:1}.touch-right [data-action=slide]{grid-row:3;grid-column:1}.touch-right [data-action=attack]{grid-row:3;grid-column:3}.touch-right [data-action=jump]{grid-row:3;grid-column:2}.touch-right [data-action=restart]{grid-row:3;grid-column:3}
 .touch-top{position:absolute;top:5px;right:5px;display:flex;align-items:center;gap:5px;--button:48px}
@@ -47,8 +46,6 @@ h1{font:normal clamp(34px,7vw,61px)/.94 Georgia,serif;color:#f1e7d1;margin:8px 0
 .touch-button,.touch-option{background:#101c2852;border:1px solid #d8b77ab0;border-radius:50%;box-shadow:none;text-shadow:0 1px 3px #000}
 .touch-primary{border-width:1.5px}
 .touch-button.held,.touch-option:active{background:#d8b77a;color:#080e16;text-shadow:none}
-.touch-left [data-action=left]{border-radius:14px 6px 6px 14px}
-.touch-left [data-action=right]{border-radius:6px 14px 14px 6px}
 .touch-right [data-action=continue]{grid-row:1;grid-column:2;border-color:#f4cf8c;color:#fff0cc;background:#402e1dbd}
 .touch-button.ready{box-shadow:0 0 0 1px #e9cd95}
 .touch-top .touch-button,.touch-top .touch-option{background:#101c286e}
@@ -117,7 +114,6 @@ html.touch .touch-cluster{
   bottom:clamp(10px,calc(var(--view-height)*.035),16px);
   align-items:center
 }
-.touch-left{grid-template-columns:repeat(2,var(--button))}
 
 .touch-right [data-action=npc-fixed]{grid-row:1;grid-column:2}
 .touch-button[data-action=npc-floating]{position:absolute;transform:translate(-50%,-50%);width:48px;height:48px;z-index:2}
@@ -135,8 +131,14 @@ html.touch .touch-top{--button:clamp(48px,calc(var(--view-height)*.132),54px)}
 html.touch .touch-left{bottom:calc(clamp(10px,calc(var(--view-height)*.035),16px) + clamp(10px,calc(var(--view-height)*.04),18px))}
 /* Owner feedback: move the left thumb cluster slightly inward as well as up. */
 html.touch .touch-left{left:calc(5px + clamp(10px,calc(var(--view-height)*.035),16px))}
-/* Two dedicated movement targets: larger than the combat cluster, same icon ratio and safe insets. */
-html.touch .touch-left{--button:clamp(54px,calc(var(--view-height)*.161),66px);--main:clamp(55px,calc(var(--view-height)*.164),67px)}
+/* Fixed-center, translucent clock dial; a larger single left-thumb target. */
+html.touch .touch-left{display:block;--stick-size:clamp(108px,calc(var(--view-height)*.33),142px)}
+.touch-joystick{position:relative;width:var(--stick-size);height:var(--stick-size);box-sizing:border-box;border:1.5px solid #d8b77ab0;border-radius:50%;background:radial-gradient(circle,#101c281a 0 42%,#101c284c 43% 45%,#101c2824 46%);pointer-events:auto;touch-action:none;user-select:none;-webkit-user-select:none;color:#f3ddae}
+.touch-joystick::before{content:"";position:absolute;inset:8%;border:1px dashed #c8aa6960;border-radius:50%;pointer-events:none}
+.touch-joystick::after{content:"";position:absolute;left:50%;top:7%;width:8%;height:8%;border-left:1.5px solid #e9cf9c;border-top:1.5px solid #e9cf9c;transform:translateX(-50%) rotate(45deg);pointer-events:none}
+.joystick-knob{position:absolute;left:50%;top:50%;width:45%;height:45%;display:grid;place-items:center;box-sizing:border-box;border:1.5px solid #d8b77a;border-radius:50%;background:#101c28a0;transform:translate(calc(-50% + var(--stick-x,0%)),calc(-50% + var(--stick-y,0%)));pointer-events:none}
+.joystick-knob svg{width:68%;height:68%;pointer-events:none}
+.touch-joystick.held .joystick-knob{background:#d8b77ac4;color:#101c28;border-color:#fff2c0}
 /* Owner feedback: right-side action targets now match the larger movement controls. */
 html.touch .touch-right{
   --button:clamp(54px,calc(var(--view-height)*.161),66px);
@@ -178,3 +180,11 @@ html.touch #stage{touch-action:none}
 .chant-countdown[hidden]{display:none}
 .touch-button[data-action=chant][data-combat-state=charging]{border-color:#d4f1ff;box-shadow:0 0 9px #87cbe8a8}
 .touch-button[data-action=chant][data-combat-state=charging]::after{content:"";position:absolute;inset:auto 20% 8%;height:3px;pointer-events:none;background:linear-gradient(to right,#d8f5ff var(--chant-charge,0%),#40505d var(--chant-charge,0%));border-radius:3px}
+
+/* Journey selection applies only to New Game; Continue restores its own saved mode. */
+.difficulty-picker{display:flex;align-items:center;justify-content:center;gap:10px;margin:0 auto 12px;color:#d8c5a5;font-size:13px;line-height:1.2;flex-wrap:wrap}
+.difficulty-picker select{min-height:44px;max-width:100%;border:1px solid #a89570;border-radius:6px;background:#0b1420;color:#eee4d1;font:600 15px system-ui,sans-serif;padding:6px 12px;cursor:pointer}
+#continue-difficulty{font-size:12px;color:#d8c5a5;margin:8px 0 0}#continue-difficulty[hidden]{display:none}
+@media(max-height:300px) and (orientation:landscape){.difficulty-picker{gap:6px;margin-bottom:6px;font-size:12px}.difficulty-picker select{min-height:40px;font-size:13px}.title-card h1{margin-bottom:8px}.title-mark{margin-bottom:5px}}
+.difficulty-picker select:focus-visible{outline:3px solid #f8d58c;outline-offset:2px}
+@media(max-height:280px) and (orientation:landscape){.title-card{padding:4px}.title-mark{width:32px;height:32px;margin-bottom:4px}.title-card h1{font-size:29px;margin-bottom:6px}.title-card h1 span{margin-top:5px}#continue-difficulty,#legacy-save-notice{margin-top:4px}}

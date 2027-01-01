@@ -10,6 +10,7 @@
 import { Body, LAYER } from '../../engine/core/physics.js';
 import { Emitter } from '../../engine/core/events.js';
 import { clamp, moveToward, lerp, smoothstep, overlaps } from '../../engine/core/geom.js';
+import {swordDifficultyScale} from './difficulty.js';
 import {CHANT_MAX_HOLD,chantFraction,chantSpec} from './chant_charge.js';
 
 /** Swing variants: 0/1 the alternating light swings, 2 rising cut, 3 finisher, 4 dash thrust, 5 down-thrust, 6 sliding sweep, 7 guard break (S+J). */
@@ -474,7 +475,7 @@ export class Player extends Emitter {
       // Ordinary enemies, chant projectiles, boss-owned attacks and all
       // timing remain exactly on the original damage path.
       const bossScale=owner.groups.has('boss')?(this.bossBladeScale??1)*(owner.type==='valerian'?(this.valerianBladeScale??1):1):1;
-      const damage = (this.swingDamage + this.empowered) * this.damageScale * bossScale;
+      const damage = (this.swingDamage + this.empowered) * this.damageScale * bossScale * swordDifficultyScale(this);
       const before=owner.health;
       const accepted = owner.receiveHit(damage, [this.body.cx, this.body.cy], this.swingVariant === SWING.FINISHER ? 'finisher' : this.swingVariant === SWING.POGO ? 'pogo' : this.swingVariant === SWING.BREAK ? 'guardbreak' : this.swingVariant === SWING.SLIDE ? 'slide' : undefined);
       if (accepted !== false) {

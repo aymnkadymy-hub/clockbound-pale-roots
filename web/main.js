@@ -19,6 +19,7 @@ import { nextRegion, endsTheStory, carryOver, applyCarry } from './game/journey.
 import { AudioDirector } from './audio/director.js';
 import { SaveStore, snapshot, restore, encode, decode } from './game/save.js';
 import { t } from './game/strings.js';
+import {normalizeDifficulty,difficultyName,setStoryDifficulty} from './game/difficulty.js';
 import { installTouchControls } from './touch.js';
 import { InputSources } from './input_sources.js';
 import { mobileMessage } from './mobile_hud.js';
@@ -34,7 +35,7 @@ const SCENES = { main: MainScene, clockworks: ClockworksStoryScene, crypts: Cryp
 const assetBase = window.CLOCKBOUND_ASSET_BASE ?? '../';
 const store = new SaveStore((() => { try { return window.localStorage; } catch { return null; } })());
 // A new build may read a compatible older save; never delete it on boot.
-const BUILD = window.CLOCKBOUND_BUILD ?? '2.10.5';
+const BUILD = window.CLOCKBOUND_BUILD ?? '2.11.1';
 const validSave = s => s && Object.hasOwn(SCENES,s.scene) ? s : null;
 let saved = validSave(store.load());
 let resumedSave=false;
@@ -64,8 +65,10 @@ const reduced=typeof matchMedia==='function'&&matchMedia('(prefers-reduced-motio
 const feedback=new ProgressFeedback(document,acquisition,{reduced});
 let discardNextElapsed = false;
 let padChantNeedsRelease=false;
-function releaseInputSource(id,cancelled=false){
-  const ownedChant=inputs.sources.get(id)?.has('chant');inputs.release(id);
+function releaseInputSource(id,cancelled=false,joystick=false){
+  const ownedChant=inputs.sources.get(id)?.has('chant'),ownedJump=joystick&&inputs.sources.get(id)?.has('jump');inputs.release(id);
+  // An interrupted stick gesture must not start a new jump on a later tick.
+  if(cancelled&&ownedJump&&!scene?.input?.isPressed('jump'))scene?.input?.pressedThisTick.delete('jump');
   if(cancelled&&ownedChant&&!scene?.input?.isPressed('chant')){scene?.player.cancelChantCharge?.();scene?.input?.pressedThisTick.delete('chant');scene?.input?.releasedThisTick.delete('chant');}
 }
 function clearInputs() {
@@ -151,8 +154,10 @@ function startScene(id, options = {}) {
   feedback.cancelScene();arenaNoticeUntil=-1;
   const Ctor = SCENES[id] ?? CryptsScene;
   if (renderer) {renderer.disposePresentation?.();renderer.r.root.remove();}
+  const priorDifficulty=scene?.player.storyDifficulty;
   scene = new Ctor();
   if (carried) applyCarry(scene, carried, id); else if (!options.save) applyCarry(scene, null, id); // opened directly: what the story gave before it
+  if(!options.save&&!carried)setStoryDifficulty(scene.player,options.difficulty??priorDifficulty);
   resumedSave=false;
   if (options.save) { if(!restore(scene,options.save))throw Error('Invalid save version'); resumedSave=(scene.data.id??scene.data.name)===options.save.scene; }
   if (options.save && scene.completed && endsTheStory(id)) scene.startEnding?.({ at: 'card' }); // a reload after the end: the card, and a new journey
@@ -224,9 +229,12 @@ const legend=document.getElementById('touch-legend');
 if(mobile&&legend){legend.hidden=false;for(const [key,label] of LEGEND){const item=document.createElement('span');item.className='legend-item';item.append(controlIcon(document,key),document.createTextNode(label));legend.appendChild(item);}}
 const continueButton=document.getElementById('continue');
 const legacyNotice=document.getElementById('legacy-save-notice');
+const difficultyChoice=document.getElementById('difficulty-choice');
+const continueDifficulty=document.getElementById('continue-difficulty');
 function updateTitle(){
   if(startButton)startButton.textContent='New Game';
-  if(continueButton){continueButton.textContent='Continue';continueButton.disabled=!saved;}
+  if(continueButton){continueButton.textContent='Continue';continueButton.disabled=!saved;if(saved)continueButton.setAttribute('aria-label','Continue '+difficultyName(saved.difficulty));}
+  if(continueDifficulty){continueDifficulty.hidden=!saved;continueDifficulty.textContent=saved?'Saved journey: '+difficultyName(saved.difficulty):'';}
   if(legacyNotice){legacyNotice.hidden=!saved||saved.intent==='manual';legacyNotice.textContent='Older save: manual or automatic origin unknown.';}
 }
 updateTitle();
@@ -236,10 +244,12 @@ function begin(e, resume=false) {
     if(!saved)return;
     try{carried=null;startScene(saved.scene,{save:saved});}
     catch(err){console.error('Could not restore previous save',err);describeSave(false,'Could not restore the previous save. It has not been deleted.');carried=null;startScene(PROJECT.webStart);return;}
-  }else if(saved){
-    if(!window.confirm('Start a new game and replace your saved journey?'))return;
-    if(!clearForNewJourney('Could not clear the previous save. New Game has not started.'))return;
-    carried=null;if(scene.data.id!==startId)startScene(startId);
+  }else{
+    if(saved&&!window.confirm('Start a new game and replace your saved journey?'))return;
+    if(saved&&!clearForNewJourney('Could not clear the previous save. New Game has not started.'))return;
+    const mode=normalizeDifficulty(difficultyChoice?.value);
+    carried=null;if(scene.data.id!==startId)startScene(startId,{difficulty:mode});
+    else setStoryDifficulty(scene.player,mode);
   }
   if(e?.isTrusted!==false)audio.userActivated=true;
   if (mobile) void display.enter();
@@ -265,7 +275,7 @@ window.addEventListener('blur', clearInputs);
 document.addEventListener('visibilitychange', () => { discardNextElapsed = true; clearInputs(); if(document.hidden && audio.ctx) audio.ctx.suspend?.(); else if(canPlay() && audio.ctx) audio.ctx.resume?.(); });
 touch = installTouchControls({
   setSource: (id,actions) => { if(inputAllowed()) { inputs.set(id,actions); display.dismissNotice(); } },
-  releaseSource: (id,cancelled) => releaseInputSource(id,cancelled),
+  releaseSource: (id,cancelled,joystick) => releaseInputSource(id,cancelled,joystick),
   pause: () => togglePanel(), advance:()=>attemptBossContinue(), force: params.has('touch')
 });
 refreshDisplay();
@@ -309,8 +319,8 @@ function togglePanel() {
   Object.assign(panel.style, { position: 'fixed', left: '50%', top: '50%', transform: 'translate(-50%,-50%)', width: 'min(34rem, calc(100% - 32px))', boxSizing: 'border-box', padding: '1rem 1.25rem', background: 'rgba(5,9,15,.94)', border: '1px solid #334b58', color: '#e4e9dd', font: '14px/1.6 system-ui, sans-serif', zIndex: 10 });
   const mins = Math.floor(save.stats.ticks / 3600), secs = Math.floor(save.stats.ticks / 60) % 60;
   const region = t(lang, scene.data.overlayTitle ? scene.data.overlayTitle[0] : 'overlay.title1');
-  panel.innerHTML = `<b style="color:#d8b77a">Paused</b> <small>Version 2.10.5</small><br>`
-    + `Region: ${region} · Anchor: ${save.checkpoint ? t(lang, 'wp.title.' + save.checkpoint) : ('none')}<br>`
+  panel.innerHTML = `<b style="color:#d8b77a">Paused</b> <small>Version 2.11.1</small><br>`
+    + `Region: ${region} · Difficulty: ${difficultyName(save.difficulty)} · Anchor: ${save.checkpoint ? t(lang, 'wp.title.' + save.checkpoint) : ('none')}<br>`
     + `Time ${mins}:${String(secs).padStart(2, '0')} · Deaths ${save.stats.deaths} · Kills ${save.stats.kills} · Dash: ${save.abilities.dash ? '✓' : '✗'} · Chant: ${save.abilities.chant ? '✓' : '✗'}<br>`
     + `<label>Save code<br><textarea id="savecode" readonly style="width:100%;height:4.5em;font:11px monospace;background:#0b1118;color:#9fb4bd;border:1px solid #334b58">${encode(save)}</textarea></label>`
     + `<div style="display:flex;gap:.5rem;flex-wrap:wrap;margin-top:.5rem"><button id="copycode">Copy</button><button id="savenow">Save</button><button id="resetsave">Reset save</button><button id="closepanel">Resume</button><button id="fullscreenpanel">Full screen</button><button id="soundpanel">Sound</button><button id="retryanchor">Retry checkpoint</button></div>`

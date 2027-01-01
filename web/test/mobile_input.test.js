@@ -52,6 +52,7 @@ test('touch DOM handlers capture pointers, cancel independently, gate abilities 
     appendChild(n){this.append(n);return n;}
     addEventListener(k,f){(this.listeners[k]??=[]).push(f);}
     setPointerCapture(id){this.captured=id;}
+    getBoundingClientRect(){return this.rect;}
     fire(k,e={}){for(const fn of this.listeners[k]??[])fn({pointerId:1,button:0,pointerType:'touch',preventDefault(){},...e});}
   }
   const old=globalThis.document;
@@ -60,14 +61,15 @@ test('touch DOM handlers capture pointers, cancel independently, gate abilities 
     const input=new ActionInput(),mux=new InputSources(()=>input);
     const touch=installTouchControls({force:true,setSource:(id,a)=>mux.set(id,a),releaseSource:id=>mux.release(id),pause(){},sound:()=>true});
     const find=(key)=>touch.root.children.flatMap(c=>c.children).find(c=>c.dataset.action===key);
-    const left=find('left'),attack=find('attack'),guard=find('guard'),dash=find('dash');
+    const left=find('joystick'),attack=find('attack'),guard=find('guard'),dash=find('dash');
     const slide=find('slide'),jump=find('jump'),leftGroup=touch.root.children[0],rightGroup=touch.root.children[1];
-    assert.deepEqual(leftGroup.children.map(b=>b.dataset.action),['left','right']);
+    assert.deepEqual(leftGroup.children.map(b=>b.dataset.action),['joystick']);
+    left.rect={left:20,top:250,width:136,height:136};
     assert.ok(rightGroup.children.includes(slide)&&rightGroup.children.includes(guard)&&rightGroup.children.includes(attack)&&rightGroup.children.includes(jump));
     assert.equal(find('interact').hidden,true);touch.setInteractReady(true);assert.equal(find('interact').hidden,false);touch.setInteractReady(false);assert.equal(find('interact').hidden,true);
-    assert.equal(left.tagName,'BUTTON'); assert.equal(dash.hidden,true); touch.update({dash:true}); assert.equal(dash.hidden,false);
-    left.fire('pointerdown',{pointerId:4});attack.fire('pointerdown',{pointerId:5});
-    assert.equal(left.captured,4); assert.equal(attack.captured,5); assert.equal(left.attrs['aria-pressed'],'true');
+    assert.equal(left.tagName,'DIV'); assert.equal(dash.hidden,true); touch.update({dash:true}); assert.equal(dash.hidden,false);
+    left.fire('pointerdown',{pointerId:4,clientX:28,clientY:318});attack.fire('pointerdown',{pointerId:5});
+    assert.equal(left.captured,4); assert.equal(attack.captured,5); assert.equal(left.held,true);
     assert.deepEqual(input.frame().d,['attack','move_left']);
     attack.fire('pointercancel',{pointerId:5});assert.deepEqual(input.frame().d,['move_left']);
     slide.fire('pointerdown',{pointerId:6});assert.deepEqual(input.frame().d,['move_left','slide']);slide.fire('pointerup',{pointerId:6});
@@ -120,10 +122,10 @@ test('right thumb grid preserves requested exact neighbours and fits both observ
   for(const [w,h] of [[891,411],[855,253]]){
     const target=clamp(h*.161,54,66),primary=clamp(h*.164,56,67),gap=clamp(h*.017,6,7),raised=clamp(h*.035,10,16)+clamp((h-253)*.032+3,3,8);
     const safeW=w-48,safeH=h-8,block=2*target+primary+2*gap,topTarget=clamp(h*.132,48,54);
-    assert.match(css,/html\.touch \.touch-left\{bottom:calc/);assert.match(css,/\.touch-left \[data-action=left\]\{grid-column:1;grid-row:1/);assert.match(css,/\.touch-left \[data-action=right\]\{grid-column:2;grid-row:1/);assert.match(css,/html\.touch \.touch-left\{left:calc/);
+    assert.match(css,/html\.touch \.touch-left\{bottom:calc/);assert.match(css,/\.touch-joystick\{[\s\S]*?border-radius:50%/);assert.match(css,/html\.touch \.touch-left\{left:calc/);
     const extraUp=clamp(h*.04,10,18),extraIn=clamp(h*.035,10,16);assert.ok(extraUp>=10&&extraIn>=10);
-    assert.ok(raised+extraUp+primary<safeH); const moveWidth=clamp(h*.161,54,66),moveHeight=clamp(h*.164,55,67);assert.match(css,/html\.touch \.touch-left\{--button:clamp\(54px/);assert.ok(5+extraIn+2*moveWidth+gap<safeW);const oldMove=clamp(h*.149,53,62);assert.ok(moveWidth>=oldMove&&moveHeight>=55&&moveHeight<=67);
-    assert.ok(5+extraIn+2*moveWidth+gap+3*target+2*gap+5<safeW);assert.match(css,/html\.touch \.touch-right\{[\s\S]*?--button:clamp\(54px/);
+    const diameter=clamp(h*.33,108,142);assert.match(css,/--stick-size:clamp\(108px,calc\(var\(--view-height\)\*\.33\),142px\)/);assert.ok(raised+extraUp+diameter<safeH);assert.ok(5+extraIn+diameter<safeW);if(h===411)assert.ok(diameter>=132&&diameter<=142);else assert.ok(diameter>=104&&diameter<=112);
+    assert.ok(5+extraIn+diameter+3*target+2*gap+5<safeW);assert.match(css,/html\.touch \.touch-right\{[\s\S]*?--button:clamp\(54px/);
     assert.ok(block+raised+topTarget+5<safeH,'right grid does not intersect top nav');
     assert.ok(target>=48&&primary>=50&&raised>=10);
     if(h===411){assert.equal(target,66);assert.equal(primary,67);assert.equal(topTarget,54);assert.ok(raised>22);assert.ok(target/61>=1.07&&target/61<=1.10);assert.ok(primary/63>=1.06&&primary/63<=1.10);}
@@ -169,11 +171,11 @@ test('actual touch installer catches near misses, preserves independent capture,
   const touch=installTouchControls({force:true,setSource:(id,a)=>mux.set(id,a),releaseSource:id=>mux.release(id),pause(){}});
   touch.root.rect={left:0,top:0,width:891,height:411};
   const find=key=>touch.root.children.flatMap(c=>c.children).find(c=>c.dataset.action===key);
-  const left=find('left'),right=find('right'),attack=find('attack'),jump=find('jump'),dash=find('dash');
+  const left=find('joystick'),attack=find('attack'),jump=find('jump'),dash=find('dash');
   const rect=(left,top)=>({left,top,width:66,height:67});
-  left.rect=rect(20,300);right.rect=rect(93,300);jump.rect=rect(720,300);attack.rect=rect(793,300);dash.rect=rect(650,227);
+  left.rect={left:20,top:285,width:124,height:124};jump.rect=rect(720,300);attack.rect=rect(793,300);dash.rect=rect(650,227);
   const world=new El('svg');
-  doc.fire('pointerdown',{pointerId:7,target:world,clientX:13,clientY:330});
+  doc.fire('pointerdown',{pointerId:7,target:world,clientX:13,clientY:347});
   assert.equal(input.isPressed('move_left'),true);assert.equal(left.captured,7);
   doc.fire('lostpointercapture',{pointerId:7,target:world});assert.equal(input.isPressed('move_left'),true,'old stage implicit capture loss is not the button losing ownership');
   doc.fire('pointerdown',{pointerId:8,target:world,clientX:789,clientY:332});
@@ -183,13 +185,13 @@ test('actual touch installer catches near misses, preserves independent capture,
   doc.fire('pointerdown',direct);assert.equal(input.isPressed('attack'),true);
   doc.fire('pointerdown',{pointerId:10,target:world,clientX:655,clientY:230});assert.equal(input.isPressed('temporal_dash'),false);
   doc.fire('pointerdown',{pointerId:11,target:world,clientX:450,clientY:200});assert.equal(mux.sources.size,3);
-  doc.fire('pointermove',{pointerId:7,target:world,clientX:820,clientY:330});assert.equal(input.isPressed('move_left'),true);
+  doc.fire('pointermove',{pointerId:7,target:world,clientX:820,clientY:347});assert.equal(input.isPressed('move_right'),true);assert.equal(input.isPressed('move_left'),false);assert.equal(input.isPressed('slide'),false);
   doc.fire('pointercancel',{pointerId:8});assert.equal(input.isPressed('jump'),false);assert.equal(input.isPressed('attack'),true);
   touch.setEnabled(false);assert.equal(mux.sources.size,0);
-  doc.fire('pointerdown',{pointerId:12,target:world,clientX:13,clientY:330});assert.equal(mux.sources.size,0,'menu/rotation disabled');
+  doc.fire('pointerdown',{pointerId:12,target:world,clientX:13,clientY:347});assert.equal(mux.sources.size,0,'menu/rotation disabled');
   touch.setEnabled(true);
-  doc.fire('pointerdown',{pointerId:13,target:world,clientX:13,clientY:330,pointerType:'mouse'});assert.equal(mux.sources.size,0);
-  const modalButton=new El('button');doc.fire('pointerdown',{pointerId:14,target:modalButton,clientX:13,clientY:330});assert.equal(mux.sources.size,0);
+  doc.fire('pointerdown',{pointerId:13,target:world,clientX:13,clientY:347,pointerType:'mouse'});assert.equal(mux.sources.size,0);
+  const modalButton=new El('button');doc.fire('pointerdown',{pointerId:14,target:modalButton,clientX:13,clientY:347});assert.equal(mux.sources.size,0);
   // Nearby deliberate menu/context/ending actions remain protected from
   // an adjacent sword/jump slop region even on a dense short landscape.
   touch.root.children[2].rect={left:793,top:248,width:90,height:46};

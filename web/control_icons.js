@@ -1,5 +1,6 @@
 // Original line-art touch glyphs, consistent 24×24 viewBox. No external icon set.
 export const ICON_PATHS=Object.freeze({
+  joystick:'M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20ZM12 7v-3m-2 2 2-2 2 2M7 12H4m2-2-2 2 2 2M17 12h3m-2-2 2 2-2 2',
   left:'M15 5 7 12l8 7M7 12h13',
   right:'M9 5l8 7-8 7m8-7H4',
   walk:'M9 22l2-6-2-4 2-4 4 4h4M11 8l-4 5-3 2M14 13l3 7M13 3a2 2 0 1 0 0 4 2 2 0 0 0 0-4',
@@ -24,5 +25,5 @@ export function controlIcon(doc,key,fallback='') {
   svg.appendChild(path);return svg;
 }
 export const LEGEND=[
-  ['left','Left'],['right','Right'],['guard','Guard'],['slide','Slide'],['blade','Blade'],['jump','Jump'],['interact','Interact'],['map','Hold Map'],['pause','Pause'],['dash','Dash (unlock)'],['chant','Chant (unlock)'],['rewind','Rewind (unlock)']
+  ['joystick','Tilt gently to walk · farther to run · push up to jump'],['guard','Guard'],['slide','Slide'],['blade','Blade'],['jump','Jump'],['interact','Interact'],['map','Hold Map'],['pause','Pause'],['dash','Dash (unlock)'],['chant','Chant (unlock)'],['rewind','Rewind (unlock)']
 ];

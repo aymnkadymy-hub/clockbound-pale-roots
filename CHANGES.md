@@ -1,5 +1,11 @@
 # Changes
 
+## Mobile V2.11.1 (2027-01-01)
+
+- New Game offers Easy (+50% blade damage), Normal (+25%, default), and Hard (previous balance). Mode applies only to the story Shard’s accepted blade hits and persists in manual saves, portable codes, retries and region transitions. Earlier saves restore Hard.
+- One circular left joystick replaces both movement arrows. Tilt slightly sideways to walk, farther to run, and push up to jump. Return below the threshold to rearm. Diagonal movement, held-glide behavior and independent right Jump/combat controls remain. Pointer cancellation and lifecycle cleanup prevent stuck or phantom inputs.
+- Verified 188 automated tests, 40,113 Hard-mode baseline checksums and 210 joystick input-equivalence ticks and 80 walk/run transition ticks. Actual browser rendering, physical playthrough and audible-device verification remain pending.
+
 ## Mobile V2.10.5 (2027-01-01)
 
 - Progressive Crystal Chant: release after a tap, half charge or full charge for 1, 3 or 5 damage and 0.5, 2 or 5 seconds of cooldown. Continuous charge, a 94.5-pixel maximum aura, bounded physical core, actual countdown and interruption cleanup.

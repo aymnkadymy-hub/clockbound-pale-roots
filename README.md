@@ -1,14 +1,14 @@
 # Clockbound: Pale Roots
 
-**Mobile edition · V2.10.5**
+**Mobile edition · V2.11.1**
 
 A gothic 2D metroidvania beneath the ruined kingdom of Zaria. A nameless Shard wakes on cold glass, carrying a broken blade. Follow the pale roots through a world consumed by black silk.
 
-The complete browser adventure retains nine original regions, five bosses, the story and artwork. V2.10.5 improves combat feedback, tunes Valerian and Mother Weaver, and adds progressive Crystal Chant charging. Mother Weaver has a dedicated procedural score and summons red spiders; the other original score tracks and authored regions remain.
+The complete browser adventure retains nine original regions, five bosses, the story and artwork. V2.11.1 adds a circular movement joystick and three New Game difficulty modes. Recent combat feedback, Valerian and Mother Weaver changes and progressive Crystal Chant charging are retained. Mother Weaver has a dedicated procedural score and summons red spiders; the other original score tracks and authored regions remain.
 
 ## Play now
 
-**[Play now in your browser](https://aymnkadymy-hub.github.io/clockbound-pale-roots/web/?v=2.10.5)**
+**[Play now in your browser](https://aymnkadymy-hub.github.io/clockbound-pale-roots/web/?v=2.11.1)**
 
 To run the game locally, download or clone the repository, then start a static web server from its root:
 
@@ -18,7 +18,7 @@ python3 -m http.server 8000 --bind 127.0.0.1
 
 Open **http://127.0.0.1:8000/** in your browser. The root redirects to `web/`. Do not open `web/index.html` directly from the filesystem: the browser's ES module loader requires HTTP.
 
-The mobile source build runs in the browser, without an account, server-side application, external runtime packages or a network music stream. New Game starts a fresh journey. Continue loads an existing valid save. Only clock interaction, Pause > Save or loading a save code stores progress; opening the game does not automatically save. Keep a portable save code as a backup.
+The mobile source build runs in the browser, without an account, server-side application, external runtime packages or a network music stream. New Game starts a fresh journey with a selected difficulty. Continue loads an existing valid save with its saved difficulty. Only clock interaction, Pause > Save or loading a save code stores progress; opening the game does not automatically save. Keep a portable save code as a backup.
 
 ## Controls
 
@@ -26,13 +26,13 @@ Hold the phone in landscape. Fullscreen and landscape lock are requested when th
 
 | Action | Touch | Keyboard |
 | --- | --- | --- |
-| Move | Left / Right | A / D or arrow keys |
-| Jump | Jump icon | Space |
+| Move | Tilt joystick left or right (inner: walk, outer: run) | A / D or arrow keys |
+| Jump | Push joystick up or use Jump icon | Space |
 | Strike | Blade icon | J |
 | Slide | Slide icon | Z |
 | Guard | Hold Guard | S |
 | Break guard | Hold Guard, then Blade | S + J |
-| Walk quietly | Not available as a touch button | C or Ctrl |
+| Walk quietly | Gentle sideways joystick tilt | C or Ctrl |
 | Interact | Contextual E button | E |
 | Map | Hold Map icon | Tab |
 | Pause / save | Pause icon | P or Esc |
@@ -43,10 +43,22 @@ Hold the phone in landscape. Fullscreen and landscape lock are requested when th
 
 New abilities unlock through the original story; their control icons appear as they become available. The title screen includes a control legend. Supported gamepads use the original mapping.
 
+## New game difficulty
+
+Choose a mode before starting:
+
+| Mode | Shard blade damage |
+| --- | --- |
+| Easy | +50% relative to Hard |
+| Normal (default) | +25% relative to Hard |
+| Hard | Previous V2.10.5 balance |
+
+Only the story Shard’s blade damage changes, including its existing boss and Valerian modifiers. Health, enemy attacks, movement, Chant and timing remain unchanged. Continue and portable saves restore their selected mode; older saves use Hard. There is no mid-journey difficulty switch.
+
 ## Mobile changes
 
 - New Game and Continue, optional settings, and sound on by default. Continue is disabled without a valid save. Browsers that block autoplay start sound after a user gesture.
-- Larger, raised movement and combat buttons. Slide, Jump and Sword sit on the right, with Guard above Sword. Near misses within 10 CSS pixels select the nearest eligible visible control. Keyboard and gamepad walking remain available. Nearby NPCs offer an E button.
+- A single larger raised circular joystick replaces the left arrows. Tilt slightly sideways to walk, farther to run, and push up to jump. The existing quiet Walk speed and full running speed are retained. Return below the jump threshold before jumping again. Diagonal movement and jumping work together. Slide, Jump and Sword remain on the right, with Guard above Sword. Near misses within 10 CSS pixels select the nearest eligible visible control. Keyboard and gamepad walking remain available. Nearby NPCs offer an E button.
 - A closer camera during ordinary exploration and combat, widening for boss arenas, the map and the ending.
 - Brief nonverbal NPC interaction sounds, a visible Arena sealed notice and feedback for original ability unlocks and completed boss encounters.
 - Shorter English instructions, clearer save feedback and browser lifecycle safeguards.
@@ -56,7 +68,7 @@ The original region order, world maps and ordinary authored enemy damage remain 
 ## Movement and combat
 
 - The Shard moves 15% faster horizontally and jumps through a faster arc with essentially the same clearance and horizontal range. Boss movement physics are unchanged.
-- Blade damage increases by 15% against bosses only, with a further 25% against Valerian alone. Blade damage to ordinary enemies, attack timing and original boss attack damage remain unchanged.
+- On Hard, the existing blade damage increases by 15% against bosses, with a further 25% against Valerian alone. Easy and Normal apply their additional multiplier once to each accepted Shard blade hit. Attack timing and original boss attack damage remain unchanged.
 - Ground Slide keeps the earlier leaning, compressed animation and is at least 15% faster than running during unobstructed active motion. Its duration, dodge timing and collision height are unchanged.
 - The Shard’s blade is 10% longer, and the physical reach extends by the same amount at the tip. Blade damage and attack timing are unchanged.
 - The unlocked Temporal Dash travels 27% farther at the same duration. Its cooldown, unlock, damage and other actions remain unchanged.
@@ -101,9 +113,9 @@ Use Node.js 20 or later:
 npm test
 ```
 
-V2.10.5 passed **179 of 179 automated Node.js tests**. Controlled static reachability checks preserved all 70 baseline surfaces in the same V2.8.1 fixture across nine regions. Input tests verified access to all five pre-boss clocks, two healing uses, Retry, saved HP, re-entry, the longer Temporal Dash and Hound sword recoil. The strict Bell-Knight and earned-Rewind Vessel tests also passed, along with targeted Valerian, Weaver and charge timing, collision, cancellation and audio-lifecycle tests. A controlled Weaver input policy won 6 of 12 trials; this is not a full hostile campaign or human playthrough.
+V2.11.1 passed **188 of 188 automated Node.js tests**. The Hard mode matched 40,113 V2.10.5 simulation checksums, and 210 joystick-driven ticks and 80 walk/run transition ticks matched equivalent direct inputs. Difficulty, save migration, mode persistence, walk/run input and pointer lifecycle have dedicated tests. Earlier controlled static reachability checks preserved all 70 baseline surfaces in the same V2.8.1 fixture across nine regions. Input tests verified access to all five pre-boss clocks, two healing uses, Retry, saved HP, re-entry, the longer Temporal Dash and Hound sword recoil. The strict Bell-Knight and earned-Rewind Vessel tests also passed, along with targeted Valerian, Weaver and charge timing, collision, cancellation and audio-lifecycle tests. An earlier V2.10.5 controlled Weaver input policy won 6 of 12 trials; this is not a full hostile campaign or human playthrough.
 
-All release files and the versioned runtime module URLs were checked at a simulated repository subpath. Settings and Pause show version 2.10.5. The versioned Play link helps load the current code without clearing browser saves. Earlier versions were published and tested on a Samsung Galaxy S24 Ultra. Actual V2.10.5 phone playthrough and audible-device verification remain pending.
+All release files and the versioned runtime module URLs were checked at a simulated repository subpath. The joystick geometry was checked from the CSS and actual scene input was verified; browser rendering and physical phone experience remain unverified. Settings and Pause show version 2.11.1. The versioned Play link helps load the current code without clearing browser saves. Earlier versions were published and tested on a Samsung Galaxy S24 Ultra. Actual V2.11.1 phone playthrough and audible-device verification remain pending.
 
 The source entry is the supported distribution. Optional legacy and bundling tools under `web/tools/` are development utilities, not the live game; the Deno-dependent single-file build is not part of this release.
 

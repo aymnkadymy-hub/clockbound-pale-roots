@@ -1,6 +1,7 @@
 // Save games: a small JSON snapshot (scene, checkpoint, abilities, region flags, stats),
 // encoded as a portable "save code" with a checksum, stored in localStorage by the browser
 // layer. Pure functions here; nothing touches the DOM.
+import {normalizeDifficulty,setStoryDifficulty} from './difficulty.js';
 import {copyHealUses,validCheckpoint,restoreOrdinaryEnemies,restorePlayerHealth} from './checkpoint_state.js';
 export const SAVE_VERSION = 3;
 const supportedVersion=v=>v===2||v===SAVE_VERSION;
@@ -15,6 +16,7 @@ export function snapshot(scene, extra = {}) {
   const boss = scene.boss;
   return {
     v: SAVE_VERSION,
+    difficulty: normalizeDifficulty(scene.player.storyDifficulty),
     scene: scene.data.id ?? scene.data.name,
     checkpoint: scene.activeCheckpoint ? scene.activeCheckpoint.name : null,
     health:scene.player.health,
@@ -38,6 +40,7 @@ export function snapshot(scene, extra = {}) {
 /** Apply a snapshot to a freshly built scene of the same id. @returns {boolean} applied */
 export function restore(scene, save) {
   if (!save || !supportedVersion(save.v)) return false;
+  setStoryDifficulty(scene.player,save.difficulty); // absent/unknown legacy values safely keep exact original Hard
   if (save.abilities) Object.assign(scene.player.abilities, save.abilities);
   if(scene.player.abilities.lastSecond){scene.player.healthMax=Math.max(scene.player.healthMax,6);scene.player.health=scene.player.healthMax;}
   if(!scene.data.parity&&scene.clockHealUses)scene.clockHealUses=copyHealUses(save.v===3?save.clockHealUses:null);

@@ -7,6 +7,13 @@
 // waits between attacks), sight (how far it notices the Shard). `combo` turns on a second strike where the type has one.
 import { installEnemyForms } from './enemy_forms.js';
 
+// Journey selector affects only the story Shard's accepted blade damage.
+export const SWORD_DIFFICULTY = Object.freeze({hard:1,normal:1.25,easy:1.5});
+export const normalizeDifficulty = mode => Object.hasOwn(SWORD_DIFFICULTY,mode) ? mode : 'hard';
+export const difficultyName = mode => ({hard:'Hard',normal:'Normal',easy:'Easy'})[normalizeDifficulty(mode)];
+export function setStoryDifficulty(player,mode) {if(player?.tuned)player.storyDifficulty=normalizeDifficulty(mode);}
+export const swordDifficultyScale = player => player.tuned ? SWORD_DIFFICULTY[normalizeDifficulty(player.storyDifficulty)] : 1;
+
 export const MIN_TELL = 0.3;
 export const ENEMY_TUNING = {
   // health stays about twice the original (2026-10-15): with the Shard's blade at half strength every enemy already takes
@@ -106,5 +113,6 @@ export function tuneHero(p, T = HERO_TUNING) {
   if (p.feel) p.feel = { ...p.feel, parry: false };
   p.progressiveChant=true;
   p.tuned = true;
+  p.storyDifficulty = normalizeDifficulty(p.storyDifficulty);
   return p;
 }

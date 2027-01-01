@@ -40,10 +40,17 @@ test('actual mobile bootstrap waits for Play, routes touch, pauses and resumes o
   doc.ids['start-sound'].checked=false;doc.ids['start-sound'].fire('change');doc.ids.start.fire('click');assert.equal(win.clockbound.audio.enabled,false);
   frame(now+=100);assert.ok(scene.tickCount>initial);
   const root=doc.body.children.find(n=>n.id==='touch');assert.equal(root.hidden,false);
-  const btn=root.children.flatMap(c=>c.children).find(c=>c.dataset.action==='left');
-  btn.fire('pointerdown',{pointerId:5,button:0,pointerType:'touch'});assert.equal(scene.input.isPressed('move_left'),true);
+  const btn=root.children.flatMap(c=>c.children).find(c=>c.dataset.action==='joystick');
+  btn.getBoundingClientRect=()=>({left:20,top:250,width:136,height:136});
+  btn.fire('pointerdown',{pointerId:5,button:0,pointerType:'touch',clientX:28,clientY:318});assert.equal(scene.input.isPressed('move_left'),true);
   btn.fire('pointercancel',{pointerId:5});assert.equal(scene.input.isPressed('move_left'),false);
-  win.fire('keydown',{code:'KeyP',target:doc.body});assert.equal(root.hidden,true);
+  btn.fire('pointerdown',{pointerId:5,button:0,pointerType:'touch',clientX:88,clientY:258});
+  assert.equal(scene.input.justPressed('jump'),true);btn.fire('pointercancel',{pointerId:5});
+  assert.equal(scene.input.justPressed('jump'),false,'cancelled stick must not trigger a future jump');
+  assert.equal(scene.input.isPressed('jump'),false);
+  btn.fire('pointerdown',{pointerId:5,button:0,pointerType:'touch',clientX:28,clientY:318});
+  win.fire('keydown',{code:'KeyP',target:doc.body});assert.equal(root.hidden,true);assert.equal(scene.input.isPressed('move_left'),false);
+  btn.fire('pointermove',{pointerId:5,clientX:100,clientY:260});assert.equal(scene.input.isPressed('jump'),false);
   const savePanel=doc.body.children.find(n=>n.id==='savepanel');
   savePanel.querySelector('#savenow').onclick();
   assert.match(savePanel.querySelector('#loadmsg').textContent,/could not save/i);
@@ -408,9 +415,9 @@ test('New Game confirmation preserves an older compatible save until explicit ac
 
 test('release entry versions all browser imports and the title settings expose the actual build',()=>{
   const html=readFileSync(new URL('../index.html',import.meta.url),'utf8');
-  assert.match(html,/Version 2\.10\.5/);assert.match(html,/main\.js\?v=2\.10\.5/);assert.match(html,/mobile\.css\?v=2\.10\.5/);
+  assert.match(html,/Version 2\.11\.1/);assert.match(html,/main\.js\?v=2\.11\.1/);assert.match(html,/mobile\.css\?v=2\.11\.1/);
   const map=JSON.parse(html.match(/<script type="importmap" id="release-import-map">([\s\S]*?)<\/script>/)[1]).imports;
-  for(const path of ['./game/scene_clockworks.js','./game/checkpoint_state.js','./game/arena_seal.js','./render/arena_seal_art.js','./audio/synth.js','./audio/director.js','./game/save.js','./touch.js','./game/chant_charge.js','../svg/src/chant_energy.js'])assert.equal(map[path],path+'?v=2.10.5');
+  for(const path of ['./game/scene_clockworks.js','./game/checkpoint_state.js','./game/arena_seal.js','./render/arena_seal_art.js','./audio/synth.js','./audio/director.js','./game/save.js','./touch.js','./game/chant_charge.js','../svg/src/chant_energy.js'])assert.equal(map[path],path+'?v=2.11.1');
 });
 
 test('actual boss wake visibly announces sealed arena only while colliders are closed',async()=>{
@@ -454,4 +461,32 @@ test('actual mobile Chant ownership, quick tap, cooldown label, cancellation and
     pad.buttons[5].pressed=false;tick();assert.equal(count,2);
     pad.buttons[5].pressed=true;tick();pad.buttons[5].pressed=false;tick();assert.equal(count,3);
   }finally{if(descriptor)Object.defineProperty(globalThis.navigator,'getGamepads',descriptor);else delete globalThis.navigator.getGamepads;}
+});
+
+test('New Game difficulty is chosen only for the new journey, Continue uses saved mode, no automatic save',async()=>{
+ const old=globalThis.AudioContext;delete globalThis.AudioContext;
+ try {
+  const memory=new Map(),storage={getItem:k=>memory.get(k)??null,setItem:(k,v)=>memory.set(k,v),removeItem:k=>memory.delete(k)};
+  const {decode,encode,snapshot}=await import('../game/save.js');
+  const installChoice=doc=>{doc.ids['difficulty-choice']=new Element('select');doc.ids['difficulty-choice'].value='normal';doc.ids['continue-difficulty']=new Element('p');};
+  const first=audioTitleFixture(storage);installChoice(first.doc);await import('../main.js?difficulty-new');first.doc.ids['start-sound'].checked=false;
+  assert.equal(memory.size,0);assert.equal(first.doc.ids.continue.disabled,true);
+  first.doc.ids['difficulty-choice'].value='easy';first.doc.ids.start.fire('click');
+  assert.equal(first.win.clockbound.scene.player.storyDifficulty,'easy');assert.equal(memory.has('clockbound.save.v2'),false);
+  first.win.fire('keydown',{code:'KeyP',target:first.doc.body});const panel=first.doc.body.children.find(x=>x.id==='savepanel');
+  panel.querySelector('#savenow').onclick();assert.equal(decode(memory.get('clockbound.save.v2')).difficulty,'easy');
+  const previous=memory.get('clockbound.save.v2');
+  const second=audioTitleFixture(storage);installChoice(second.doc);await import('../main.js?difficulty-continue');second.doc.ids['start-sound'].checked=false;
+  assert.equal(second.doc.ids['continue-difficulty'].textContent,'Saved journey: Easy');
+  second.doc.ids['difficulty-choice'].value='normal';second.win.confirm=()=>false;second.doc.ids.start.fire('click');
+  assert.equal(memory.get('clockbound.save.v2'),previous);
+  second.doc.ids.continue.fire('click');assert.equal(second.win.clockbound.scene.player.storyDifficulty,'easy');
+  assert.equal(memory.get('clockbound.save.v2'),previous);
+  const legacy=decode(previous);delete legacy.difficulty;memory.set('clockbound.save.v2',encode(legacy));
+  const third=audioTitleFixture(storage);installChoice(third.doc);await import('../main.js?difficulty-legacy');third.doc.ids['start-sound'].checked=false;
+  assert.equal(third.doc.ids['continue-difficulty'].textContent,'Saved journey: Hard');
+  third.doc.ids.continue.fire('click');assert.equal(third.win.clockbound.scene.player.storyDifficulty,'hard');
+  const fourth=audioTitleFixture(storage);installChoice(fourth.doc);await import('../main.js?difficulty-new-replace');fourth.doc.ids['start-sound'].checked=false;
+  fourth.win.confirm=()=>true;fourth.doc.ids.start.fire('click');assert.equal(fourth.win.clockbound.scene.player.storyDifficulty,'normal');assert.equal(memory.has('clockbound.save.v2'),false);
+ }finally{if(old)globalThis.AudioContext=old;}
 });

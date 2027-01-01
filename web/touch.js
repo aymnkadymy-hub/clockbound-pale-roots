@@ -23,11 +23,30 @@ export function nearestTouchTarget(point,candidates,slop=TOUCH_SLOP,clip=null){
   for(const c of candidates){
     const r=c.rect;if(c.hidden||c.disabled||!r||!(r.width>0&&r.height>0)||!Number.isFinite(r.left)||!Number.isFinite(r.top))continue;
     const dx=Math.max(r.left-point.x,0,point.x-(r.left+r.width)),dy=Math.max(r.top-point.y,0,point.y-(r.top+r.height));
-    const distance=Math.hypot(dx,dy);if(distance>slop)continue;
     const center=Math.hypot(point.x-(r.left+r.width/2),point.y-(r.top+r.height/2));
+    const distance=c.shape==='circle'?Math.max(0,center-Math.min(r.width,r.height)/2):Math.hypot(dx,dy);if(distance>slop)continue;
     if(!best||distance<best.distance-1e-7||(Math.abs(distance-best.distance)<=1e-7&&center<best.center-1e-7))best={target:c.target,distance,center};
   }
   return best?.target??null;
+}
+// Normalize a fixed-center stick against its visible circle. Hysteresis avoids
+// flickering at the dead zone; a held upward direction is still one action.
+export function joystickPosition(point,rect,previous={horizontal:0,jump:false,walk:false}){
+  if(!rect||!(rect.width>0&&rect.height>0)||!Number.isFinite(point?.x)||!Number.isFinite(point?.y))return null;
+  const radius=Math.min(rect.width,rect.height)/2;
+  let x=(point.x-rect.left-rect.width/2)/radius,y=(point.y-rect.top-rect.height/2)/radius;
+  const magnitude=Math.max(1,Math.hypot(x,y));x/=magnitude;y/=magnitude;
+  const horizontal=x>=.30?1:x<=-.30?-1:previous.horizontal*x>.18?previous.horizontal:0;
+  const jump=previous.jump?y<-.30:y<=-.55;
+  // Small deflection invokes the original stealth/slow Walk action. A
+  // separate radial hysteresis avoids toggling speed near the transition.
+  const magnitude01=Math.hypot(x,y);
+  const walk=!!horizontal&&magnitude01<=(previous.walk&&previous.horizontal===horizontal ? .70 : .62);
+  const actions=[];
+  if(horizontal)actions.push(horizontal<0?'move_left':'move_right');
+  if(jump)actions.push('jump');
+  if(walk)actions.push('walk');
+  return {horizontal,jump,walk,x,y,actions};
 }
 // Semantic, independently captured multi-touch controls. All actions remain the existing input map.
 export function installTouchControls({ setSource, releaseSource, pause, advance, force = false }) {
@@ -37,6 +56,7 @@ export function installTouchControls({ setSource, releaseSource, pause, advance,
   const root = document.createElement('nav');
   root.id = 'touch'; root.setAttribute('aria-label', 'Touch game controls');
   const active = new Map();
+  let joystick=null, stickOwner=null, stickEnabled=true, stickState={horizontal:0,jump:false,walk:false};
   const buttons = new Map(), nearPressers=new Map();
   const group = (className, label) => {
     const node = document.createElement('div'); node.className = className; node.setAttribute('role','group'); node.setAttribute('aria-label',label); root.append(node); return node;
@@ -51,7 +71,13 @@ export function installTouchControls({ setSource, releaseSource, pause, advance,
   function drop(id,cancelled=false) {
     const b = active.get(id);
     if (!b) return;
-    active.delete(id); releaseSource(id,cancelled); sync(b);
+    active.delete(id); releaseSource(id,cancelled,b===joystick);
+    if(b===joystick){
+      stickOwner=null;stickState={horizontal:0,jump:false,walk:false};paintStick(0,0);
+      joystick.classList.toggle('held',false);
+      const pointerId=Number(id.slice(6));
+      try{if(joystick.hasPointerCapture?.(pointerId))joystick.releasePointerCapture?.(pointerId);}catch{/* already released */}
+    }else sync(b);
   }
   const clear = () => { for (const id of [...active.keys()]) drop(id,true); };
   function actionButton(parent, key, label, symbol, actions, primary = false) {
@@ -69,7 +95,7 @@ export function installTouchControls({ setSource, releaseSource, pause, advance,
     b.addEventListener('pointerdown',pressPointer);
     // Only holdable actions on the thumb clusters are forgiving. The
     // one-shot Continue/Pause buttons and floating NPC target require direct hits.
-    if(parent===left||parent===right)nearPressers.set(b,pressPointer);
+    if(parent===right)nearPressers.set(b,pressPointer);
     for (const event of ['pointerup','pointercancel','lostpointercapture']) b.addEventListener(event,e => drop('touch:' + e.pointerId,event!=='pointerup'));
     b.addEventListener('keydown',e => { if (e.code==='Space'||e.code==='Enter') {e.preventDefault(); if(!e.repeat)hold('touchkey:'+key);} });
     b.addEventListener('keyup',e => { if(e.code==='Space'||e.code==='Enter'){e.preventDefault();drop('touchkey:'+key);} });
@@ -81,8 +107,36 @@ export function installTouchControls({ setSource, releaseSource, pause, advance,
     const icon=document.createElement('span'); icon.className='touch-icon'; icon.setAttribute('aria-hidden','true');icon.appendChild(controlIcon(document,key,symbol));
     const word=document.createElement('span'); word.textContent=label; word.className='touch-option-label'; b.append(icon,word); b.addEventListener('click',callback); parent.append(b); return b;
   }
-  actionButton(left,'left','Left','◀',['move_left'],true);
-  actionButton(left,'right','Right','▶',['move_right'],true);
+  joystick=document.createElement('div');joystick.className='touch-joystick';joystick.dataset.action='joystick';
+  joystick.setAttribute('role','group');joystick.setAttribute('aria-label','Joystick: tilt gently to walk, farther to run; push up to jump');
+  const stickKnob=document.createElement('span');stickKnob.className='joystick-knob';stickKnob.setAttribute('aria-hidden','true');
+  stickKnob.appendChild(controlIcon(document,'joystick'));joystick.append(stickKnob);left.append(joystick);
+  function paintStick(x,y){
+    joystick.style?.setProperty?.('--stick-x',(x*100*0.60)+'%');
+    joystick.style?.setProperty?.('--stick-y',(y*100*0.60)+'%');
+  }
+  function moveStick(e){
+    const id='touch:'+e.pointerId;
+    if(stickOwner!==id||root.hidden)return;
+    const position=joystickPosition({x:e.clientX,y:e.clientY},joystick.getBoundingClientRect?.(),stickState);
+    if(!position)return;
+    stickState=position;paintStick(position.x,position.y);setSource(id,position.actions);e.preventDefault();
+  }
+  function pressStick(e){
+    const id='touch:'+e.pointerId,rect=joystick.getBoundingClientRect?.();
+    if(root.hidden||document.hidden||!stickEnabled||stickOwner!==null||active.has(id)||(e.button!==0&&e.pointerType!=='touch'))return false;
+    if(!nearestTouchTarget({x:e.clientX,y:e.clientY},[{target:joystick,rect,shape:'circle'}],TOUCH_SLOP,root.getBoundingClientRect?.()))return false;
+    stickOwner=id;active.set(id,joystick);stickState={horizontal:0,jump:false,walk:false};
+    joystick.classList.toggle('held',true);moveStick(e);
+    try{joystick.setPointerCapture(e.pointerId);}catch{/* document move/release fallback */}
+    return true;
+  }
+  joystick.addEventListener('pointerdown',pressStick);
+  joystick.addEventListener('pointermove',moveStick);
+  for(const event of ['pointerup','pointercancel','lostpointercapture'])joystick.addEventListener(event,e=>{
+    const id='touch:'+e.pointerId;if(stickOwner===id)drop(id,event!=='pointerup');
+  });
+  nearPressers.set(joystick,pressStick);
   actionButton(right,'slide','Slide','↘',['slide']);
   const guard=actionButton(right,'guard','Guard','⬡',['guard','down']);
   const dash=actionButton(right,'dash','Dash','»',['temporal_dash']);
@@ -118,7 +172,7 @@ export function installTouchControls({ setSource, releaseSource, pause, advance,
     // must never be mistaken for a thumb attack. Their direct hits own UI.
     const protectedButtons=[top,npcFloating,clockButton];
     if(nearestTouchTarget(point,protectedButtons.map(b=>({target:b,rect:b.getBoundingClientRect?.(),hidden:b.hidden,disabled:b.disabled})),4,rect))return;
-    const candidates=[...nearPressers.keys()].map(b=>({target:b,rect:b.getBoundingClientRect?.(),hidden:b.hidden,disabled:b.disabled}));
+    const candidates=[...nearPressers.keys()].map(b=>({target:b,rect:b.getBoundingClientRect?.(),hidden:b.hidden||(b===joystick&&stickOwner!==null),disabled:b.disabled,shape:b===joystick?'circle':undefined}));
     const target=nearestTouchTarget(point,candidates,TOUCH_SLOP,rect);
     if(target)nearPressers.get(target)(e);
   });
@@ -127,7 +181,10 @@ export function installTouchControls({ setSource, releaseSource, pause, advance,
   // Do not clear on a global lostpointercapture: transferring implicit
   // touch capture from the stage can emit a lost event for the old target.
   // The selected button's own listener handles its actual capture loss.
+  document.addEventListener?.('pointermove',moveStick);
   for(const event of ['pointerup','pointercancel'])document.addEventListener?.(event,e=>drop('touch:'+e.pointerId,event!=='pointerup'));
+  globalThis.window?.addEventListener?.('orientationchange',clear);
+  globalThis.window?.addEventListener?.('resize',()=>{if(stickOwner!==null)drop(stickOwner,true);});
 
 
   function update(abilities) {
@@ -140,6 +197,7 @@ export function installTouchControls({ setSource, releaseSource, pause, advance,
   // must never disable the button or drop its Guard+Down chord.
   function updateCombatStatus(player){
     if(!player)return;
+    stickEnabled=player.health>0;if(!stickEnabled&&stickOwner!==null)drop(stickOwner,true);
     const requested=!!player.input?.isPressed('guard');
     const activeGuard=player.health>0&&player.isGuarding;
     const guardState=activeGuard?'active':requested?'queued':'idle';
