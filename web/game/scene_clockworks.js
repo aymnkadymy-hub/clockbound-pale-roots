@@ -16,7 +16,7 @@ import { CLOCKWORKS_STORY } from './data/clockworks_story.js';
 import { installLadder } from './boss_ladder.js';
 import { PROJECT } from './project.js';
 import {ArenaSeal} from './arena_seal.js';
-import {CLOCK_HEAL_LIMIT,clockId,healRemaining,captureCheckpoint,restoreOrdinaryEnemies,restorePlayerHealth} from './checkpoint_state.js';
+import {CLOCK_HEAL_LIMIT,clockId,healRemaining,captureCheckpoint,restoreOrdinaryEnemies,restorePlayerHealth,resetRegionHealUses} from './checkpoint_state.js';
 
 export class Waypoint {
   constructor(d) { this.name = d.name; this.x = d.x; this.y = d.y; this.kind = d.kind; this.title = d.title; this.activated = false; this.nearby = false; this._clock = 0; }
@@ -263,7 +263,12 @@ export class RegionScene extends Scene {
     // the relay must not cost the fight; once the gate is open, R replays the fight as before
     this.player.respawn();
     if(this.data.parity)for(const h of this.enemies)h.resetEnemy?.();
-    else {restoreOrdinaryEnemies(this,this.checkpointState);if(this.checkpointState)restorePlayerHealth(this,this.checkpointState.health);}
+    else {
+      restoreOrdinaryEnemies(this,this.checkpointState);
+      // Death/retry is a new life: only this region's clock uses refresh.
+      // Manual save contents and the defeated-enemy snapshot stay untouched.
+      resetRegionHealUses(this);
+    }
     if (this.boss && !(this.boss.health <= 0 && !this.completed)) this.boss.reset(); this.dummy.resetTarget(); this.effects.clearAll(); this.hud.clearFocus();
     this.hud.showMessage('msg.returned', 4, { title: this.activeCheckpoint ? 'wp.title.' + this.activeCheckpoint.name : 'msg.the_entrance' });
   }

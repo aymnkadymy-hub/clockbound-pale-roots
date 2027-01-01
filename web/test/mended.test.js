@@ -28,7 +28,7 @@ test('The Mended Shard', () => {
   }
   check(complete && !nan, `Every state and swing draws all nine parts (${poses.length} poses)`);
   check(budget, 'In every pose it costs no more to draw than the obsidian design');
-  const s = new CryptsScene(), pl = s.player, reach = 21 + (pl.attackShapeHeight * 0.5 - pl.attackShapeRadius) + pl.attackShapeRadius;
+  const s = new CryptsScene(), pl = s.player, reach = 21 + (pl.attackShapeHeight - pl.bladeExtension) * 0.5;
   const xs = [...heroParts4({ state: 'idle' }).weapon.matchAll(/points="([^"]+)"/g)].flatMap((m) => m[1].trim().split(/\s+/).map((q) => Number(q.split(',')[0])));
   check(BLADE_REACH4 === reach && Math.max(...xs) <= reach + 0.5 && Math.max(...xs) >= reach - 1, `The dagger reaches ${Math.max(...xs)} px, the swing hits to ${reach} px`);
   const idle = heroParts4({ state: 'idle' });

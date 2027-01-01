@@ -36,7 +36,7 @@ test('The Shattered Vessel and the upper routes', () => {
   check(complete && !nan, `Every state and swing draws all nine parts with no broken numbers (${poses.length} poses)`);
   check(budget, 'In every pose the new look costs no more to draw than the earlier design');
   // the blade ends where the hit capsule ends (wrist + 21 along the angle, half-length 15, radius 4)
-  const s = new CryptsScene(), pl = s.player, reach = 21 + (pl.attackShapeHeight * 0.5 - pl.attackShapeRadius) + pl.attackShapeRadius;
+  const s = new CryptsScene(), pl = s.player, reach = 21 + (pl.attackShapeHeight - pl.bladeExtension) * 0.5;
   const w = heroParts3({ state: 'idle' }).weapon, xs = [...w.matchAll(/points="([^"]+)"/g)].flatMap((m) => m[1].trim().split(/\s+/).map((q) => Number(q.split(',')[0])));
   check(BLADE_REACH3 === reach && Math.max(...xs) <= reach + 0.5 && Math.max(...xs) >= reach - 1, `The drawn blade reaches ${Math.max(...xs)} px, the swing hits to ${reach} px`);
   // the two lights: the crack in the head and the crack over the heart

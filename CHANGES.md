@@ -1,5 +1,27 @@
 # Changes
 
+## Mobile V2.9.2 (2027-01-01)
+
+- Reduced the two existing Glass Hounds from eight to four HP and added short, rate-limited recoil on valid nonlethal player sword hits. Other enemy health, spawns and boss behavior remain unchanged.
+- Verified 152 automated Node.js tests. Physical playthrough pending.
+
+## Mobile V2.9.1 (2027-01-01)
+
+- Increased the unlocked Temporal Dash travel distance and speed by 27%, without changing duration or cooldown. Ground Slide remains as in V2.9.
+- Death and explicit Retry renew the current region’s two healing uses per clock and restore full HP. Continue restores the last manual save; non-death falls do not renew the budget.
+
+## Mobile V2.9 (2027-01-01)
+
+- Faster ground Slide: at least 15% above the current run speed in unobstructed active motion. The original duration, dodge, collision and attack timing remain unchanged.
+- Five pre-boss checkpoints, with two new clocks on existing platforms and three reused clocks. No terrain, enemy, original clock or boss trigger moved.
+- Verified 146 automated tests and preservation of 70 baseline reachable surfaces under the same diagnostic fixture. Physical playthrough pending.
+
+## Mobile V2.8.1 (2027-01-01)
+
+- Restored the earlier leaning, compressed Slide and low-strike poses.
+- Extended the player blade and physical distal end by 10% of the original visible blade length, without changing damage or timing.
+- Death and Retry restore full max HP; Continue keeps saved checkpoint HP. Enemy state and spent clock healing uses persist.
+
 ## Mobile V2.8 (2027-01-01)
 
 - Shard movement and jump speed increased by 15%, preserving essentially the same jump clearance and horizontal range.

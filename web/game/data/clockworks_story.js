@@ -28,7 +28,8 @@ export const CLOCKWORKS_STORY = {
   boss: { type: 'clockmaker', x: 5660, y: 275, floorTop: 350, arenaLeft: 5200, arenaRight: 6090, triggerX: 5320, health: 30 },
   messages: { intro: 'msg.find_anchor', released: 'msg.keeper_released', hint: 'clock.msg.hint', bound: 'clock.msg.bound', complete: 'clock.msg.complete', bossIntro: 'clock.msg.boss_intro', bossPhase: 'clock.msg.boss_phase', bossDead: 'clock.msg.boss_dead', firstLight: 'clock.msg.last_second' },
   waypoints: [...CLOCKWORKS.waypoints, { name: 'CourtAnchor', x: 3250, y: 650, kind: 0, title: "The Keeper's Court" },
-    { name: 'StepsAnchor', x: 4235, y: 575, kind: 0, title: 'The Observatory Steps' }], // a checkpoint before the Last Clockmaker
+    { name: 'StepsAnchor', x: 4235, y: 575, kind: 0, title: 'The Observatory Steps' },
+    { name: 'ObservatoryThresholdAnchor', x: 5050, y: 425, kind: 0, title: 'The Observatory Threshold' }], // outside the Last Clockmaker's west seal
   souls: [
     { name: 'pim', x: 720, y: 800, facing: -1, lines: ['soul.pim.1', 'soul.pim.2', 'soul.pim.3'] },
   ],

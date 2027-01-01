@@ -45,14 +45,27 @@ test('checkpoint ordinary defeated set is exact across death, retry, reload; pos
   assert.notEqual([...enemyIds(new CradleScene()).values()][0],[...ids.values()][0]);
 });
 
-test('spent clock budget and low saved checkpoint health survive death/retry and reload; no damage or kill inflation',()=>{
-  const s=new CryptsScene(),cp=s.checkpoints[0];
-  damage(s,2);visit(s,cp);damage(s,2);visit(s,cp);damage(s,1);visit(s,cp);
-  assert.equal(healRemaining(s,cp),0);const d=s.stats.damageTaken,k=s.stats.kills;
-  s.restoreAtAnchor();assert.equal(s.player.health,1);assert.equal(s.stats.damageTaken,d);assert.equal(s.stats.kills,k);
-  const reload=new CryptsScene();restore(reload,snapshot(s));assert.equal(reload.player.health,1);
-  assert.equal(healRemaining(reload,reload.checkpoints[0]),0);visit(reload,reload.checkpoints[0]);assert.equal(reload.player.health,1);
-  reload.restoreAtAnchor();assert.equal(reload.player.health,1);
+test('genuine death and retry restore full HP and renew current-region clocks; saved Continue retains used budget and saved HP',()=>{
+  const s=new CryptsScene(),cp=s.checkpoints[0],[a,b]=s.enemies;s.enemies.forEach(e=>e.aiEnabled=false);
+  damage(s,2);visit(s,cp);damage(s,2);visit(s,cp);kill(a);damage(s,1);visit(s,cp);
+  const saved=decode(encode(snapshot(s)));assert.equal(saved.checkpointState.health,1);
+  assert.equal(healRemaining(s,cp),0);kill(b);s.clockHealUses['cradle:CradleAnchor']=2;const d=s.stats.damageTaken,k=s.stats.kills;
+  s.player.invulnerabilityRemaining=0;s.player.receiveDamage(1,[s.player.x-20,s.player.y]);assert.equal(s.player.health,0);
+  assert.equal(s.player.animationState,'dead');
+  for(let i=0;i<100&&s.player.health===0;i++)s.frames(1);
+  assert.equal(s.player.health,s.player.healthMax);assert.equal(s.stats.damageTaken,d+1);assert.equal(s.stats.kills,k);
+  assert.equal(a.health,0);assert.equal(b.health,b.healthMax);assert.equal(healRemaining(s,cp),2);
+  assert.equal(s.clockHealUses['cradle:CradleAnchor'],2);
+  assert.equal(s.checkpointState.health,1);assert.equal(s.player.spawnPosition[0],cp.x-60);
+  damage(s,2);visit(s,cp);assert.equal(s.player.health,s.player.healthMax);assert.equal(healRemaining(s,cp),1);
+  damage(s,1);visit(s,cp);assert.equal(s.player.health,s.player.healthMax);assert.equal(healRemaining(s,cp),0);
+  damage(s,2);visit(s,cp);assert.equal(s.player.health,2);assert.equal(healRemaining(s,cp),0);
+  s.input.press('restart');s.frames(1);s.input.release('restart');assert.equal(s.player.health,s.player.healthMax);assert.equal(healRemaining(s,cp),2);
+  const reload=new CryptsScene();restore(reload,saved);assert.equal(reload.player.health,1);assert.equal(healRemaining(reload,reload.checkpoints[0]),0);
+  visit(reload,reload.checkpoints[0]);assert.equal(reload.player.health,1);
+  damage(reload,2);reload.player.body.cy=reload.player.killY+10;reload.frames(1);
+  assert.equal(reload.player.health,1,'non-death fall retains existing snapshot HP');assert.equal(healRemaining(reload,reload.checkpoints[0]),0);
+  reload.restoreAtAnchor();assert.equal(reload.player.health,reload.player.healthMax);assert.equal(healRemaining(reload,reload.checkpoints[0]),2);
 });
 
 test('all nine regions restore stable ordinary identities without extra defeat events',()=>{

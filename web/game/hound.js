@@ -16,7 +16,7 @@ export class GlassHound extends Emitter {
     this.healthMax = health; this.health = health; this.hitCount = 0; this.aiEnabled = true;
     this.hearing = hearing; this.chargeSpeed = 300; this.returnSpeed = 80; this.biteReach = 48;
     this.state = 'sleep'; this.facing = 1; this.spawnPosition = [x, y]; this.post = [x, y];
-    this._stateRemaining = 0; this._targetX = x; this._quiet = 0; this._flashRemaining = 0; this._hurtRemaining = 0; this._clock = 0; this._biteDone = false;
+    this._stateRemaining = 0; this._targetX = x; this._quiet = 0; this._flashRemaining = 0; this._hurtRemaining = 0; this._clock = 0; this._biteDone = false; this._bladeRecoilCooldown = 0;
     this.findPlayer = () => null;
     /** the scene supplies recent noises: () => [{x, y, level, age}] */
     this.listen = () => [];
@@ -40,6 +40,7 @@ export class GlassHound extends Emitter {
     const b = this.body;
     this._clock += dt;
     this._flashRemaining = Math.max(0, this._flashRemaining - dt);
+    this._bladeRecoilCooldown = Math.max(0, this._bladeRecoilCooldown - dt);
     if (this.state === 'dead') return;
     if (!b.onFloor) b.vy = Math.min(b.vy + GRAVITY * dt, 900); else b.vy = 0;
     if (this.state === 'hurt') {
@@ -128,10 +129,23 @@ export class GlassHound extends Emitter {
     return true;
   }
 
+  /** Story Hounds alone recoil after a real accepted player sword hit.
+   * The existing swept body movement and hurt recovery handle the impulse;
+   * the short cooldown prevents consecutive sword swings from locking it.
+   */
+  onPlayerBladeHit(source) {
+    if (!this.tuned || this.health <= 0 || this._bladeRecoilCooldown > 0) return false;
+    this.body.vx = (source[0] <= this.body.cx ? 1 : -1) * 220;
+    this._hurtRemaining = 0.24;
+    this._bladeRecoilCooldown = 0.65;
+    this._setState('hurt');
+    return true;
+  }
+
   resetEnemy() {
     const b = this.body;
     this.health = this.healthMax; this.hitCount = 0; b.cx = this.spawnPosition[0]; b.cy = this.spawnPosition[1]; b.vx = 0; b.vy = 0;
-    this.facing = 1; this._targetX = b.cx; this._quiet = 0; this._flashRemaining = 0; this._hurtRemaining = 0;
+    this.facing = 1; this._targetX = b.cx; this._quiet = 0; this._flashRemaining = 0; this._hurtRemaining = 0; this._bladeRecoilCooldown = 0;
     b.layer = LAYER.TARGETS; b.enabled = true;
     this._setState('sleep'); this.emit('damaged', this.health);
   }

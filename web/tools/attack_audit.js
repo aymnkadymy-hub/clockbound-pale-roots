@@ -130,7 +130,7 @@ const ATTACK_STATES = new Set(['strike', 'thrust', 'bite', 'lunge', 'spit', 'div
 const TELLS = new Set(['windup', 'wind', 'aim', 'thrust_wind', 'bite_wind', 'flutter', 'crack', 'quiver', 'screech', 'alert']);
 const REGIONS = { cradle: CradleScene, crypts: CryptsScene, metropolis: MetropolisScene, garden: GardenScene, library: LibraryScene, river: RiverScene, clockworks: ClockworksStoryScene };
 export function auditEnemies({ seconds = 30, seeds = 2, regions = Object.keys(REGIONS) } = {}) {
-  const log = { started: {}, cancels: {}, ownExits: {}, frozen: {}, kept: {}, hurtWhileChanging: {}, fought: {} };
+  const log = { started: {}, cancels: {}, ownExits: {}, bladeRecoils: {}, frozen: {}, kept: {}, hurtWhileChanging: {}, fought: {} };
   for (const [, Ctor] of Object.entries(REGIONS).filter(([id]) => regions.includes(id))) {
     const count = new Ctor().enemies.length;
     for (let i = 0; i < count; i++) for (let seed = 1; seed <= seeds; seed++) {
@@ -142,6 +142,7 @@ export function auditEnemies({ seconds = 30, seeds = 2, regions = Object.keys(RE
       let ctx = null;
       const rh = e.receiveHit.bind(e);
       e.receiveHit = (d, src, kind) => { const was = ctx; ctx = 'a blow' + (kind ? ' (' + kind + ')' : ''); try { return rh(d, src, kind); } finally { ctx = was; } };
+      if (typeof e.onPlayerBladeHit === 'function') { const recoil = e.onPlayerBladeHit.bind(e); e.onPlayerBladeHit = src => { const was=ctx;ctx='player blade recoil';try{return recoil(src);}finally{ctx=was;} }; }
       if (typeof e._setState === 'function') {
         const set = e._setState.bind(e);
         e._setState = (next, dur) => {
@@ -152,7 +153,8 @@ export function auditEnemies({ seconds = 30, seeds = 2, regions = Object.keys(RE
           if (!TELLS.has(e.state)) e._changedInTell = false;
           if (TELLS.has(prev) && !ATTACK_STATES.has(e.state) && e.state !== 'dead' && !TELLS.has(e.state)) {
             const stopped = ctx || ['hurt', 'stun', 'stunned'].includes(e.state), k = `${type}: ${prev} -> ${e.state} <- ${ctx ?? (e._changedInTell ? 'its change of form' : 'its own choice')}`;
-            (stopped ? log.cancels : log.ownExits)[k] = ((stopped ? log.cancels : log.ownExits)[k] ?? 0) + 1;
+            const bucket = type==='hound' && e.state==='hurt' && ctx==='player blade recoil' ? log.bladeRecoils : stopped ? log.cancels : log.ownExits;
+            bucket[k]=(bucket[k]??0)+1;
           }
         };
       }
@@ -210,6 +212,7 @@ export function report(out) {
     lines.push(`=== regular enemies, each alone: ${JSON.stringify(L.fought)}`);
     lines.push('attacks begun: ' + JSON.stringify(L.started));
     for (const [k, v] of Object.entries(L.cancels).sort((a, b) => b[1] - a[1])) lines.push(String(v).padStart(5) + '   cancel  ' + k);
+    for (const [k, v] of Object.entries(L.bladeRecoils??{})) lines.push(String(v).padStart(5) + '   owner-requested blade recoil  ' + k);
     for (const [k, v] of Object.entries(L.frozen).sort((a, b) => b[1] - a[1])) lines.push(String(v).padStart(5) + '   frozen  ' + k + ' (ticks)');
     for (const [k, v] of Object.entries(L.kept ?? {}).sort((a, b) => b[1] - a[1])) lines.push(String(v).padStart(5) + '   kept    ' + k);
     lines.push('health lost while a change is drawn: ' + JSON.stringify(L.hurtWhileChanging));

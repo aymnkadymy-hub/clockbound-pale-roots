@@ -1,4 +1,4 @@
-// Checkpoint-only ordinary enemy state and per-journey clock healing budget.
+// Checkpoint-only ordinary enemy state and per-attempt clock healing budget.
 // Stable IDs use region + authored names/spawn identity, never runtime position.
 export const CLOCK_HEAL_LIMIT=2;
 const regionId=scene=>scene.data.id??scene.data.name;
@@ -16,6 +16,12 @@ export function copyHealUses(value){
   const out=Object.create(null);
   if(value&&typeof value==='object')for(const [id,n] of Object.entries(value))if(id.includes(':')&&id.length<=180&&count(n)>0)out[id]=count(n);
   return out;
+}
+// A real death/retry starts a new attempt only in this region. A manual
+// save still captures this current ledger; loading it is not a new attempt.
+export function resetRegionHealUses(scene){
+  const prefix=regionId(scene)+':';
+  for(const id of Object.keys(scene.clockHealUses??{}))if(id.startsWith(prefix))delete scene.clockHealUses[id];
 }
 export function healRemaining(scene,point){return CLOCK_HEAL_LIMIT-count(scene.clockHealUses?.[clockId(scene,point)]);}
 export function defeatedAtCheckpoint(scene){

@@ -15,7 +15,7 @@ export const ENEMY_TUNING = {
   frosthusk: { health: 2, speed: 1.4, windup: 0.75, recover: 0.6, sight: 1.35, combo: true },
   carapace: { health: 2, speed: 1.4, charge: 1.2, windup: 0.8, recover: 0.65, sight: 1.35 },
   aristocrat: { health: 1.8, speed: 1.5, turn: 0.7, sight: 1.3, thrust: true },
-  hound: { health: 2, speed: 1.2, sight: 1.3 },
+  hound: { health: 1, speed: 1.2, sight: 1.3 },
   weaver: { health: 2, cooldown: 0.6, sight: 1.3, bite: true },
   moth: { health: 2, speed: 1.35, windup: 0.75, sight: 1.3 },
   gargoyle: { health: 2, cooldown: 0.6, shot: 1.3, sight: 1.2 },
@@ -81,20 +81,27 @@ export function tuneEnemy(e) {
 // The owner requested 15% faster player movement and jump motion. Scale the
 // Shard's vertical launch and acceleration together to preserve jump apex and
 // running-jump reach. The Godot parity scenes and Vessel keep their original values.
-export const HERO_TUNING = { move: 1.12 * 1.15, accel: 1.3 * 1.15, braking: 1.25 * 1.15, walk: 1.15, jumpRate: 1.15, dashCooldown: 0.75, slide: 1.1, slideCooldown: 0.75, backstepCooldown: 0.75, swingTime: 0.7, damage: 0.5, bossBlade: 1.15, hitLock: 0.35 };
+export const HERO_TUNING = { move: 1.12 * 1.15, accel: 1.3 * 1.15, braking: 1.25 * 1.15, walk: 1.15, jumpRate: 1.15, dashCooldown: 0.75, dashSpeed: 1.27, slide: 1.21, slideFloorRun: 1.15, slideCooldown: 0.75, backstepCooldown: 0.75, swingTime: 0.7, damage: 0.5, bossBlade: 1.15, bladeLength: 1.10, hitLock: 0.35 };
 
 /** Apply HERO_TUNING to the scene's own Shard (never to the Vessel, which is built on the same class). */
 export function tuneHero(p, T = HERO_TUNING) {
   p.moveSpeed *= T.move; p.acceleration *= T.accel; p.braking *= T.braking; p.dashCooldown *= T.dashCooldown;
   p.walkSpeed *= T.walk ?? 1;
   p.gaitSpeedFactor=T.walk??1;
+  // The earned Temporal Dash alone travels 27% farther in its original time.
+  p.dashSpeed*=T.dashSpeed??1;
+  // The blade runs from x=5.5 immediately after the guard to x=40.
+  // Scale blade only; keep the proximal collision end and radius unchanged.
+  p.bladeLengthScale=T.bladeLength??1;
+  p.bladeExtension=34.5*(p.bladeLengthScale-1);
+  p.attackShapeHeight+=p.bladeExtension;
   // Faster arcs at the same nominal height: v'=v*k, g'=g*k². The
   // horizontal wall/dash-jump launch scales with the shorter flight time;
   // glide and wall slide terminal caps, attack and dash/slide timings stay.
   const k=T.jumpRate??1;
   p.jumpVelocity*=k;p.gravity*=k*k;p.maximumFallSpeed*=k;
   p.wallJumpVy*=k;p.wallJumpVx*=k;p.dashJumpSpeed*=k;p.pogoBounce*=k;
-  p.slideSpeed *= T.slide; p.slideCooldown *= T.slideCooldown; p.backstepCooldown *= T.backstepCooldown;
+  p.slideSpeed *= T.slide; p.slideMinSpeed=T.slideFloorRun ? p.moveSpeed*T.slideFloorRun : p.slideMinSpeed; p.slideCooldown *= T.slideCooldown; p.backstepCooldown *= T.backstepCooldown;
   p.swingTime = T.swingTime; p.damageScale = T.damage; p.bossBladeScale=T.bossBlade??1; p.hitAttackLock = T.hitLock;
   if (p.feel) p.feel = { ...p.feel, parry: false };
   p.tuned = true;

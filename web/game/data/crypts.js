@@ -51,6 +51,7 @@ export const CRYPTS = {
   waypoints: [
     { name: 'AshAnchor', x: 900, y: 800, kind: 0, title: 'The Ash Cradle' },
     { name: 'GlassAnchor', x: 2150, y: 800, kind: 0, title: 'The Glass Floor' },
+    { name: 'BellCourtAnchor', x: 3170, y: 560, kind: 0, title: 'The Bell Court' },
     { name: 'ZariaGate', x: 4080, y: 600, kind: 2, title: 'The Gate of Zaria' },
   ],
   signs: [], // the title card names the region; no sign repeats it

@@ -34,7 +34,8 @@ test('Nothing they begin is cut short; a change is no rest', () => {
 
   const E = auditEnemies({ seconds: 20, seeds: 1, regions: ['cradle', 'crypts', 'metropolis', 'library', 'clockworks'] }); // every move against each, alone
   const frozen = Object.entries(E.frozen), kept = Object.values(E.kept).reduce((a, b) => a + b, 0);
-  check(frozen.length === 0 && Object.keys(E.cancels).length === 0, `No regular enemy is frozen or stopped mid-blow (${Object.keys(E.fought).join(', ')})${frozen.length ? ': ' + frozen.map(([k, v]) => `${k} x${v}`).join('; ') : ''}`);
+  check(frozen.length === 0 && Object.keys(E.cancels).length === 0, `No regular enemy is frozen or unexpectedly stopped mid-blow (${Object.keys(E.fought).join(', ')})${frozen.length ? ': ' + frozen.map(([k, v]) => `${k} x${v}`).join('; ') : ''}`);
+  check(Object.entries(E.bladeRecoils).every(([k])=>k.startsWith('hound:')&&k.endsWith('-> hurt <- player blade recoil')), `Only intentional Hound sword recoils can interrupt tells (${Object.values(E.bladeRecoils).reduce((a,b)=>a+b,0)} seen)`);
   check(kept >= 1, `Their blows go on through a change of form (${kept} seen)`);
   check(Object.keys(E.hurtWhileChanging).length === 0, 'No regular enemy loses health while its change glows');
 

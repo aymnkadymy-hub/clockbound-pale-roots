@@ -1,14 +1,14 @@
 # Clockbound: Pale Roots
 
-**Mobile edition · V2.8**
+**Mobile edition · V2.9.2**
 
 A gothic 2D metroidvania beneath the ruined kingdom of Zaria. A nameless Shard wakes on cold glass, carrying a broken blade. Follow the pale roots through a world consumed by black silk.
 
-The complete original browser adventure has nine regions, five bosses, the original story, artwork and procedural soundtrack. V2.8 refines mobile controls, movement, combat and checkpoint rules. No region, clock or enemy has been added.
+The complete original browser adventure has nine regions, five bosses, the original story, artwork and procedural soundtrack. V2.9.2 adds faster slides, a longer Temporal Dash, two pre-boss checkpoints, full-health retries and Glass Hound tuning. No region, terrain or enemy has been added.
 
 ## Play now
 
-**[Play now in your browser](https://aymnkadymy-hub.github.io/clockbound-pale-roots/web/?v=2.8)**
+**[Play now in your browser](https://aymnkadymy-hub.github.io/clockbound-pale-roots/web/?v=2.9.2)**
 
 To run the game locally, download or clone the repository, then start a static web server from its root:
 
@@ -55,12 +55,16 @@ The original region order, world maps, ordinary-enemy damage and procedural scor
 
 - The Shard moves 15% faster horizontally and jumps through a faster arc with essentially the same clearance and horizontal range. Boss movement physics are unchanged.
 - Blade damage increases by 15% against bosses only. Blade damage to ordinary enemies, attack timing and boss attack damage remain unchanged.
-- Slide, crawl and low strikes use an articulated pose that follows the original collision height.
+- Ground Slide keeps the earlier leaning, compressed animation and is at least 15% faster than running during unobstructed active motion. Its duration, dodge timing and collision height are unchanged.
+- The Shard’s blade is 10% longer, and the physical reach extends by the same amount at the tip. Blade damage and attack timing are unchanged.
+- The unlocked Temporal Dash travels 27% farther at the same duration. Its cooldown, unlock, damage and other actions remain unchanged.
+- The two existing Glass Hounds in the Obsidian Metropolis have four HP instead of eight. A valid nonlethal sword hit can knock a Hound back, subject to a short recovery cooldown.
 - The Bell-Knight and Valerian gates exclude known safe retreats. The Shattered Vessel closes the gap before ordinary melee instead of striking outside its reach.
 
 ## Checkpoints and boss arenas
 
-- Each clock offers two health restorations per journey. Saving at full health uses no charge; an exhausted clock can still save progress. Each interaction shows remaining healing uses. Retry restores the health and ordinary-enemy defeat state saved at the checkpoint. Version 2 saves remain readable but lack this history.
+- Each clock offers two health restorations per life. Saving at full health uses no charge; an exhausted clock can still save progress. Death and Retry restore full current max HP and renew the current region’s clock healing budget, retaining the saved ordinary-enemy defeat state. Continue restores the saved HP and healing ledger. A non-death fall does not renew the budget, and death does not automatically save. Version 2 saves remain readable but lack the newer history.
+- All five bosses have a checkpoint before the arena seal. Two clocks were added on existing platforms before the Bell-Knight and Clockmaker; the Theatre, Garden and Mirror reuse their original clocks. No terrain, enemy, original clock or trigger was moved.
 - Boss arenas close when the living Shard enters. The gates open on defeat, death or retry. Original boss attacks and movement bounds remain; the Shattered Vessel has a pursuit correction.
 - The Shard gains two HP at 75%, 50% and 25% remaining boss health, and on defeating the boss, once per milestone per attempt and capped at maximum HP.
 - Defeating an existing ordinary enemy inside an active sealed arena with the Shard’s sword or chant grants two HP, once per enemy per attempt. No ordinary enemies have been added.
@@ -92,9 +96,9 @@ Use Node.js 20 or later:
 npm test
 ```
 
-V2.8 passed **140 of 140 automated Node.js tests**. Static reachability checks preserved the 72 previously reachable platforms across nine regions. Scoped input-only boss benchmarks won 8/8 Bell-Knight runs and 7/8 Shattered Vessel runs with earned abilities. These automated checks do not establish a full human playthrough or beatability at every player position.
+V2.9.2 passed **152 of 152 automated Node.js tests**. Controlled static reachability checks preserved all 70 baseline surfaces in the same V2.8.1 fixture across nine regions. Input tests verified access to all five pre-boss clocks, two healing uses, Retry, saved HP, re-entry, the longer Temporal Dash and Hound sword recoil. The strict Bell-Knight and earned-Rewind Vessel tests also passed. These are scoped automated checks, not a full hostile campaign or human playthrough.
 
-All release files and the versioned runtime module URLs were checked at a simulated repository subpath. Settings and Pause show version 2.8. The versioned Play link helps load the current code without clearing browser saves. Earlier versions were published and tested on a Samsung Galaxy S24 Ultra. Actual V2.8 phone playthrough and audible-device verification remain pending.
+All release files and the versioned runtime module URLs were checked at a simulated repository subpath. Settings and Pause show version 2.9.2. The versioned Play link helps load the current code without clearing browser saves. Earlier versions were published and tested on a Samsung Galaxy S24 Ultra. Actual V2.9.2 phone playthrough and audible-device verification remain pending.
 
 The source entry is the supported distribution. Optional legacy and bundling tools under `web/tools/` are development utilities, not the live game; the Deno-dependent single-file build is not part of this release.
 

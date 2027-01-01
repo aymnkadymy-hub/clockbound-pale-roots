@@ -345,7 +345,7 @@ test('completed saved stage does not heal before Play; genuine next region enter
   assert.equal(win.clockbound.scene.clockHealUses['clockworks:WestRuin'],2);
 });
 
-test('explicit title never saves on open or stage, and a real input-driven clock consumes only two heals across reload',async()=>{
+test('manual clock saves survive reload, but a genuine death renews two heals without writing a save',async()=>{
   const mem=new Map(),storage={getItem:k=>mem.get(k)??null,setItem:(k,v)=>mem.set(k,v),removeItem:k=>mem.delete(k)};
   let env=audioTitleFixture(storage);
   await import('../main.js?natural-clock-input-261');
@@ -380,6 +380,18 @@ test('explicit title never saves on open or stage, and a real input-driven clock
   doc.ids['start-sound'].checked=false;doc.ids.continue.fire('click');assert.equal(win.clockbound.scene.activeCheckpoint.name,cp.name);
   assert.equal(win.clockbound.scene.checkpointHealRemaining(win.clockbound.scene.activeCheckpoint),0);
   assert.equal(win.clockbound.scene.player.health,save.checkpointState.health);assert.equal(mem.get(key),raw);
+  // Genuine damage death while playing, not a new title/load. Renewed attempt
+  // state must not silently overwrite the previous manual save.
+  const alive=win.clockbound.scene,q=alive.player,anchor=alive.activeCheckpoint;
+  q.invulnerabilityRemaining=0;q.receiveDamage(q.health,[q.x+45,q.y]);assert.equal(q.health,0);
+  tick(18);assert.equal(q.health,q.healthMax);assert.equal(alive.checkpointHealRemaining(anchor),2);
+  assert.equal(mem.get(key),raw);
+  for(let i=0;i<3;i++){
+    tick(15);q.receiveDamage(1,[q.x+45,q.y]);tick(5);walkNear(anchor);
+    const hurt=q.health;interact();assert.equal(alive.checkpointHealRemaining(anchor),Math.max(0,1-i));
+    assert.equal(q.health,i<2?q.healthMax:hurt);
+  }
+  assert.equal(win.clockbound.store.load().clockHealUses['cradle:CradleAnchor'],2);
 });
 
 test('New Game confirmation preserves an older compatible save until explicit acceptance, then clears without autosaving',async()=>{
@@ -396,9 +408,9 @@ test('New Game confirmation preserves an older compatible save until explicit ac
 
 test('release entry versions all browser imports and the title settings expose the actual build',()=>{
   const html=readFileSync(new URL('../index.html',import.meta.url),'utf8');
-  assert.match(html,/Version 2\.8/);assert.match(html,/main\.js\?v=2\.8/);assert.match(html,/mobile\.css\?v=2\.8/);
+  assert.match(html,/Version 2\.9\.2/);assert.match(html,/main\.js\?v=2\.9\.2/);assert.match(html,/mobile\.css\?v=2\.9\.2/);
   const map=JSON.parse(html.match(/<script type="importmap" id="release-import-map">([\s\S]*?)<\/script>/)[1]).imports;
-  for(const path of ['./game/scene_clockworks.js','./game/checkpoint_state.js','./game/arena_seal.js','./render/arena_seal_art.js','./audio/synth.js','./audio/director.js','./game/save.js','./touch.js'])assert.equal(map[path],path+'?v=2.8');
+  for(const path of ['./game/scene_clockworks.js','./game/checkpoint_state.js','./game/arena_seal.js','./render/arena_seal_art.js','./audio/synth.js','./audio/director.js','./game/save.js','./touch.js'])assert.equal(map[path],path+'?v=2.9.2');
 });
 
 test('actual boss wake visibly announces sealed arena only while colliders are closed',async()=>{

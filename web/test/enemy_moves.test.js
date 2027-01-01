@@ -44,6 +44,6 @@ test('Enemy moves', () => {
   const tells = [];
   for (const sc of [new CryptsScene(), new MetropolisScene(), new ClockworksStoryScene()]) for (const e of sc.enemies) for (const f of ['windupDuration', 'windDuration', 'aimDuration', 'flutterTelegraph']) if (typeof e[f] === 'number') tells.push(e[f]);
   check(tells.length > 5 && tells.every((t) => t >= MIN_TELL), `Every tuned tell stays at least ${MIN_TELL} s (${tells.length} measured)`);
-  check(Object.values(ENEMY_TUNING).every((t) => !t.health || t.health >= 1.5), 'Every type at least half again as tough');
+  check(Object.entries(ENEMY_TUNING).every(([type,t]) => type==='hound' ? t.health===1 : !t.health || t.health >= 1.5), 'Every original type remains at least half again as tough except the owner-halved Glass Hound');
   c.finish();
 });

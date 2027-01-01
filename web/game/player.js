@@ -48,7 +48,7 @@ export class Player extends Emitter {
     this.facing = 1; this.spawnPosition = [x, y]; this.attackTimeRemaining = 0; this.attackCooldownRemaining = 0;
     this._coyoteRemaining = 0; this._jumpBufferRemaining = 0; this._attackFacing = 1; this._hitIds = new Set();
     this._visualClock = 0;
-    this.attackShapeRadius = 4; this.attackShapeHeight = 38;
+    this.attackShapeRadius = 4; this.attackShapeHeight = 38; this.bladeLengthScale = 1; this.bladeExtension = 0;
     this.camera = { offsetX: 0, offsetY: 0, nodeX: 0, nodeY: -100, limitLeft: 0, limitTop: 0, limitRight: 2200, limitBottom: 920, smoothing: true, smoothingSpeed: 7, resetRequested: true };
     this.killY = 1150;
     this.input = null; // ActionInput, set by the scene
@@ -71,7 +71,7 @@ export class Player extends Emitter {
     this.swingTime = 1; this.damageScale = 1; this.hitAttackLock = 0; this._attackLock = 0;
     this._wallBeside = 0; this._wallCoyote = 0; this.wallCoyoteDuration = 0.09; // a wall touched an instant ago still takes a jump
     // ground slide (Z): low and fast, dodge frames at the start, crawls on under a low ceiling
-    this.slideSpeed = 430; this.slideDuration = 0.38; this.slideCooldown = 0.45; this.slideDodge = 0.22; this.crawlSpeed = 110; this.standHeight = 52; this.slideHeight = 26;
+    this.slideSpeed = 430; this.slideMinSpeed = 200; this.slideDuration = 0.38; this.slideCooldown = 0.45; this.slideDodge = 0.22; this.crawlSpeed = 110; this.standHeight = 52; this.slideHeight = 26;
     this._slideRemaining = 0; this._slideCooldown = 0; this._dodgeRemaining = 0; this._crouched = false;
     // guard (hold S): stand fast, blocks blows from the front; a block in the first instant is perfect
     this.perfectBlockWindow = 0.15; this.backstepSpeed = 520; this.backstepDuration = 0.12; this.backstepCooldown = 0.45;
@@ -155,7 +155,7 @@ export class Player extends Emitter {
     this._guardHeld = guarding ? this._guardHeld + dt : 0;
     if (this._slideRemaining > 0) {
       this._slideRemaining -= dt;
-      b.vx = moveToward(b.vx, this.facing * 200, (this._slideSlick ? 220 : 600) * dt); // the slide bleeds speed, slowly on ice
+      b.vx = moveToward(b.vx, this.facing * this.slideMinSpeed, (this._slideSlick ? 220 : 600) * dt); // the slide bleeds speed, slowly on ice
       if (this._slideRemaining <= 0 && !(feel?.slide && input.isPressed('slide'))) this._tryStand();
     } else if (this.isLow) {
       // low: crawling under a ceiling (forced) or while Z is held (by choice); stand when both end and there is room
@@ -434,7 +434,7 @@ export class Player extends Emitter {
       const t = lerp(start, finish, i / samples);
       const pose = this.getAttackPose(t);
       const angle = pose.angle;
-      let cx = pose.wrist[0] + Math.cos(angle) * 21, cy = pose.wrist[1] + Math.sin(angle) * 21;
+      let cx = pose.wrist[0] + Math.cos(angle) * (21 + this.bladeExtension * 0.5), cy = pose.wrist[1] + Math.sin(angle) * (21 + this.bladeExtension * 0.5);
       cx *= this._attackFacing;
       const frameFraction = clamp((t - this._previousAttackElapsed) / Math.max(this.attackElapsed - this._previousAttackElapsed, 0.001), 0, 1);
       const ox = lerp(this._previousAttackPosition[0], this.body.cx, frameFraction);
@@ -444,7 +444,7 @@ export class Player extends Emitter {
     }
   }
 
-  /** Capsule (radius 4, height 38) centred at (x,y) along `angle`. */
+  /** Blade capsule, radius 4 and original height 38 plus the tuned blade tip extension. */
   _queryBlade(x, y, angle) {
     const half = this.attackShapeHeight * 0.5 - this.attackShapeRadius;
     const dx = Math.cos(angle) * half, dy = Math.sin(angle) * half;
@@ -456,11 +456,14 @@ export class Player extends Emitter {
       this._hitIds.add(owner);
       // Owner request: only the actual boss-target blade hit gains 15%.
       // Ordinary enemies, chant projectiles, boss-owned attacks and all
-      // timing/geometry remain exactly on the original damage path.
+      // timing remain exactly on the original damage path.
       const damage = (this.swingDamage + this.empowered) * this.damageScale * (owner.groups.has('boss')?(this.bossBladeScale??1):1);
       const before=owner.health;
       const accepted = owner.receiveHit(damage, [this.body.cx, this.body.cy], this.swingVariant === SWING.FINISHER ? 'finisher' : this.swingVariant === SWING.POGO ? 'pogo' : this.swingVariant === SWING.BREAK ? 'guardbreak' : this.swingVariant === SWING.SLIDE ? 'slide' : undefined);
       if (accepted !== false) {
+        // Only enemies that opt in to this explicit player-blade callback
+        // receive the targeted recoil; chants and generic hits do not.
+        owner.onPlayerBladeHit?.([this.body.cx, this.body.cy]);
         this.empowered = 0;
         const finishing = owner.groups.has('enemies') && owner.health <= 0;
         if (finishing && this._cameraShakeEnabled) this._cameraShake = 1.8;
