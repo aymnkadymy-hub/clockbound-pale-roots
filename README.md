@@ -1,0 +1,84 @@
+# Clockbound: Pale Roots
+
+**Mobile edition · V2.3.1**
+
+A gothic 2D metroidvania beneath the ruined kingdom of Zaria. A nameless Shard wakes on cold glass, carrying a broken blade. Follow the pale roots through a world consumed by black silk.
+
+This is the complete original browser adventure, adapted for mobile play: nine regions, five bosses, original story, animation, artwork and procedural soundtrack. The mobile interface does not add an easy mode or change the original movement and combat rules.
+
+## Play now
+
+Public browser link: **pending GitHub Pages deployment.**
+
+To run the game locally, download or clone the repository, then start a static web server from its root:
+
+```sh
+python3 -m http.server 8000 --bind 127.0.0.1
+```
+
+Open **http://127.0.0.1:8000/** in your browser. The root redirects to `web/`. Do not open `web/index.html` directly from the filesystem: the browser's ES module loader requires HTTP.
+
+The mobile source build runs in the browser, without an account, server-side application, external runtime packages or a network music stream. Progress is stored in the browser, and a portable save code is available from the pause/save panel. Browser storage can be cleared by browser settings; keep a save code for a backup.
+
+## Controls
+
+Hold the phone in landscape. Fullscreen and landscape lock are requested when the browser supports them; rotate manually if the browser refuses.
+
+| Action | Touch | Keyboard |
+| --- | --- | --- |
+| Move | Left / Right | A / D or arrow keys |
+| Jump | Jump icon | Space |
+| Strike | Blade icon | J |
+| Slide | Slide icon | Z |
+| Guard | Hold Guard | S |
+| Break guard | Hold Guard, then Blade | S + J |
+| Walk quietly | Walk icon | C or Ctrl |
+| Interact | Contextual Interact icon | E |
+| Map | Hold Map icon | Tab |
+| Pause / save | Pause icon | P or Esc |
+| Retry | Pause menu | R |
+| Sound | Pause menu | M |
+
+New abilities unlock through the original story; their control icons appear as they become available. The title screen includes a control legend. Supported gamepads use the original mapping.
+
+## Mobile changes
+
+- English in-game presentation and compact title screen.
+- Icon-based touch controls, context-sensitive interaction, and pause/save controls.
+- Fullscreen support where available, safe-area-aware layout, and a closer exploration view that returns to the original wide view near danger.
+- Visual feedback for existing ability unlocks and completed boss encounters.
+- Clearer save/restore feedback and safeguards for browser lifecycle events.
+
+The original region progression, boss rules, hitboxes, movement timing and procedural audio remain in place. These are interface and presentation changes; perceived difficulty on touch devices still requires human playtesting.
+
+## Project layout
+
+| Path | Purpose |
+| --- | --- |
+| `index.html` | Browser entry point, redirects to the mobile game |
+| `web/` | Browser application, game logic, rendering, audio, tests and tools |
+| `engine/` | Kawn2D deterministic JavaScript engine |
+| `svg/src/` | SVG generation source code |
+| `svg/out/` | Standalone exported artwork |
+| `assets/` | Standalone raster artwork |
+| `STORY.md` | Original narrative design notes |
+
+## Development and verification
+
+Use Node.js 20 or later:
+
+```sh
+npm test
+```
+
+The release verification passed **92 of 92 automated Node.js tests**. The suites cover game systems, progression, rendering logic and mobile shell behavior. A local static-server check also served every release file at a simulated repository subpath, including 107 runtime ES modules and all seven raster assets. These checks do not replace physical-device playthroughs. An earlier mobile build was opened and started on a Samsung Galaxy S24; the V2.3.1 physical-device playthrough and public Pages deployment are not yet verified.
+
+The source entry is the supported distribution. Optional legacy and bundling tools under `web/tools/` are development utilities, not the live game; the Deno-dependent single-file build is not part of this release.
+
+## License and credits
+
+- Software, engine, game code, procedural audio source, tests, build tools, and embedded visual definitions in code: **GNU AGPL-3.0-only**. See [LICENSE](LICENSE).
+- Independently distributed raster assets, SVG exports, and original narrative design notes: **CC BY-SA 4.0**. See [the asset license](licenses/CC-BY-SA-4.0.txt).
+- See [LICENSING.md](LICENSING.md) for scope and attribution.
+
+Based on the original *Clockbound: Pale Roots* project, including the Kawn2D engine and the original game contributors' work. The source distribution retains the original art and narrative; the mobile edition changes browser presentation and controls.
