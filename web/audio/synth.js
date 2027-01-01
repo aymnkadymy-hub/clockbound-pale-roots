@@ -45,6 +45,19 @@ const SOUNDS = {
   death: () => fadeOut(mix(gen(1.1, 8, (t) => tone(t, 240 - 150 * Math.min(1, t / 0.8)) * dec(t, 0.4) * 0.6), breath(1.0, 808, 150, 1200, 0.5), 0.3), 0.05),
   enemy_death: () => fadeOut(mix(lowpass(bandpass(gen(0.6, 9, (t, i, r) => r.next() * dec(t, 0.22)), 600, 0.9), 2200), thump(55, 0.15, 909, 0.4), 0.8), 0.04),
   // interaction and story
+  // Three short nonverbal, murmured syllables. Filtered harmonics and tiny breath
+  // give a vocal-like character without words, melody, recordings or external voices.
+  npc_babble: () => {
+    const raw=gen(0.52,351,(t,i,r)=>{
+      const syllable=Math.floor(t/0.17),local=t-syllable*0.17;
+      if(syllable>2||local>0.13)return 0;
+      const env=Math.sin(Math.PI*local/0.13)**1.7;
+      const phase=TAU*(176*t+3.5*Math.sin(TAU*3.2*t)+0.22*Math.sin(TAU*15*t));
+      return env*(Math.sin(phase)+0.34*Math.sin(2*phase)+0.16*Math.sin(3*phase)+0.08*r.next());
+    });
+    const formantA=bandpass(new Float32Array(raw),480,1.1),formantB=bandpass(new Float32Array(raw),1050,1.6);
+    return fadeOut(lowpass(mix(formantA,formantB,0.38),1700),0.025);
+  },
   checkpoint: () => fadeOut(gen(1.8, 11, (t) => partials(t, [[659, 0.5, 0.7], [988, 0.3, 0.55], [1319, 0.18, 0.45], [330, 0.3, 0.9]]) * swell(t, 0.02) * (1 + 0.02 * Math.sin(TAU * 4 * t))), 0.08),
   relic: () => fadeOut(gen(0.9, 12, (t) => { const n = Math.min(2, Math.floor(t / 0.2)); const hz = [523, 659, 784][n]; return (tone(t, hz) + 0.3 * tone(t, hz * 2)) * swell(t - n * 0.2, 0.01) * dec(t - n * 0.2, 0.3) * 0.6; }), 0.05),
   light: () => fadeOut(gen(1.4, 13, (t) => { const n = Math.min(3, Math.floor(t / 0.18)); const hz = [659, 784, 988, 1319][n]; return (tone(t, hz) + 0.25 * tone(t, hz * 2) + 0.1 * tone(t, hz * 3)) * swell(t - n * 0.18, 0.01) * dec(t - n * 0.18, 0.45) * 0.55; }), 0.06),

@@ -1,6 +1,6 @@
 # Clockbound: Pale Roots
 
-**Mobile edition · V2.3.1**
+**Mobile edition · V2.4**
 
 A gothic 2D metroidvania beneath the ruined kingdom of Zaria. A nameless Shard wakes on cold glass, carrying a broken blade. Follow the pale roots through a world consumed by black silk.
 
@@ -33,7 +33,7 @@ Hold the phone in landscape. Fullscreen and landscape lock are requested when th
 | Guard | Hold Guard | S |
 | Break guard | Hold Guard, then Blade | S + J |
 | Walk quietly | Walk icon | C or Ctrl |
-| Interact | Contextual Interact icon | E |
+| Interact | Contextual E button | E |
 | Map | Hold Map icon | Tab |
 | Pause / save | Pause icon | P or Esc |
 | Retry | Pause menu | R |
@@ -43,13 +43,13 @@ New abilities unlock through the original story; their control icons appear as t
 
 ## Mobile changes
 
-- English in-game presentation and compact title screen.
-- Icon-based touch controls, context-sensitive interaction, and pause/save controls.
-- Fullscreen support where available, safe-area-aware layout, and a closer exploration view that returns to the original wide view near danger.
-- Visual feedback for existing ability unlocks and completed boss encounters.
-- Clearer save/restore feedback and safeguards for browser lifecycle events.
+- One Play or Continue button, with optional settings and sound on by default. Browsers that block autoplay start sound after a user gesture.
+- Larger touch controls with movement on the left and combat on the right. A nearby NPC shows an E button, with a fixed interaction button as a fallback.
+- A closer camera during ordinary exploration and combat, widening for boss arenas, the map and the ending.
+- Brief procedural NPC interaction sounds, plus visual feedback for original ability unlocks and completed boss encounters.
+- Shorter English instructions, clearer save feedback and browser lifecycle safeguards.
 
-The original region progression, boss rules, hitboxes, movement timing and procedural audio remain in place. These are interface and presentation changes; perceived difficulty on touch devices still requires human playtesting.
+The original region progression, boss rules, hitboxes, movement timing and procedural score remain in place. The added NPC sounds are nonverbal effects, not recorded dialogue or new music. Camera and interface changes can affect perceived difficulty; physical-device playtesting is still needed for this version.
 
 ## Project layout
 
@@ -77,7 +77,7 @@ Use Node.js 20 or later:
 npm test
 ```
 
-The release verification passed **92 of 92 automated Node.js tests**. The suites cover game systems, progression, rendering logic and mobile shell behavior. A local static-server check also served every release file at a simulated repository subpath, including 107 runtime ES modules and all seven raster assets. These checks do not replace physical-device playthroughs. An earlier mobile build was opened and started on a Samsung Galaxy S24; the V2.3.1 physical-device playthrough is not yet verified. The public GitHub Pages deployment was checked without an account: both entry pages, the main JavaScript and CSS, and all seven PNG assets returned HTTP 200 and matched the committed bytes.
+V2.4 passed **102 of 102 automated Node.js tests**. The suites cover the game systems, progression, rendering, mobile controls and audio behavior. All release files, including the runtime modules and seven raster assets, were served at a simulated repository subpath. These checks do not establish full browser compatibility or audible playback on a phone. V2.3.1 was played on a Samsung Galaxy S24 Ultra and its public Pages deployment was checked; physical-device and public deployment verification for V2.4 are pending.
 
 The source entry is the supported distribution. Optional legacy and bundling tools under `web/tools/` are development utilities, not the live game; the Deno-dependent single-file build is not part of this release.
 

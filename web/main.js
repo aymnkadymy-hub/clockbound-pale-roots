@@ -24,7 +24,7 @@ import { InputSources } from './input_sources.js';
 import { mobileMessage } from './mobile_hud.js';
 import { createDisplayMode } from './display_mode.js';
 import {controlIcon,LEGEND} from './control_icons.js';
-import {AcquisitionObserver,BossClock,safeCinematic} from './progress_ux.js';
+import {AcquisitionObserver,BossClock,safeCinematic,worldPoint} from './progress_ux.js';
 import {ProgressFeedback} from './progress_feedback.js';
 
 // A host that only passes a bare #token (the artifact viewer) sets window.CLOCKBOUND_QUERY instead.
@@ -36,7 +36,8 @@ const store = new SaveStore((() => { try { return window.localStorage; } catch {
 // Every published build starts the story from the beginning: a save from another build is dropped.
 const BUILD = window.CLOCKBOUND_BUILD ?? 'dev';
 if (params.has('reset')) store.clear();
-const saved = (() => { const s = store.load(); if (s && s.build && s.build !== BUILD) { store.clear(); return null; } return s; })();
+const saved = (() => { const s = store.load(); if (s && s.build && s.build !== BUILD) { store.clear(); return null; } return s && Object.hasOwn(SCENES,s.scene)?s:null; })();
+let resumedSave=false;
 // English is the presentation language of the mobile web edition. Existing translated source remains intact.
 const lang = 'en';
 const mobile = params.has('touch') || (typeof matchMedia === 'function' && (matchMedia('(pointer: coarse)').matches || matchMedia('(any-pointer: coarse)').matches));
@@ -69,8 +70,8 @@ function clearInputs() {
   touch?.clear(); inputs.clear(); input?.releaseAll(); input?.endTick();
   if (jumpReleased) input.releasedThisTick.add('jump');
 }
-const SAVE_FAILURE = 'Progress could not be saved locally. Open Pause and copy the save code.';
-const RESET_FAILURE = 'New journey started, but the previous local save could not be cleared. It may return if you reload.';
+const SAVE_FAILURE = 'Could not save. Copy your save code in Pause.';
+const RESET_FAILURE = 'New journey started. Could not clear the old save. It may return when you reload.';
 function describeSave(ok, failure = SAVE_FAILURE) {
   localSaveOK = ok;
   localWarningText = ok ? '' : failure;
@@ -103,7 +104,7 @@ function syncDisplay(state) {
   }
   if (rotateScreen) rotateScreen.hidden = !state.portrait;
   if (rotateButton) {
-    rotateButton.textContent = state.fullscreen ? 'Exit full screen' : 'Enter full screen';
+    rotateButton.textContent = state.fullscreen ? 'Exit full screen' : 'Full screen';
     rotateButton.disabled = state.pending;
   }
   if (rotateStatus) rotateStatus.textContent = state.message;
@@ -114,7 +115,25 @@ display = createDisplayMode(window,document,{mobile,onChange:syncDisplay});
 rotateButton?.addEventListener('click',()=>{void display.toggle();});
 function refreshDisplay() { display?.sync(); }
 
-function toggleSound() { if (!canPlay()) return audio.enabled; audio.start(); return audio.toggle(); }
+const SOUND_KEY='clockbound.soundPreference';
+function readSoundPreference(){try{return store.storage?.getItem(SOUND_KEY)!=='off';}catch{return true;}}
+function writeSoundPreference(enabled){try{store.storage?.setItem(SOUND_KEY,enabled?'on':'off');}catch{/* optional local preference */}}
+function startAudioSafely() {
+  try { audio.start(); return true; }
+  catch (error) {
+    console.warn('Sound unavailable; game continues',error);
+    try { audio.ctx?.close?.()?.catch?.(()=>{}); } catch {}
+    for(const timer of audio._timers??[])clearTimeout(timer);audio._timers=[];
+    audio.ctx=null;audio.master=null;audio.music=null;audio.sfx=null;audio.ambient=null;audio.reverb=null;audio.enabled=false;
+    return false;
+  }
+}
+function applySoundChoice(enabled) {
+  if(!enabled){if(audio.enabled)audio.toggle();return false;}
+  if(!audio.enabled)audio.toggle();
+  return startAudioSafely();
+}
+function toggleSound() { if (!canPlay()) return audio.enabled;const desired=!audio.enabled;writeSoundPreference(desired);applySoundChoice(desired);return audio.enabled; }
 let carried = null; // what one region hands to the next: abilities and the journey's numbers (game/journey.js)
 
 function startScene(id, options = {}) {
@@ -126,7 +145,7 @@ function startScene(id, options = {}) {
   if (renderer) renderer.r.root.remove();
   scene = new Ctor();
   if (carried) applyCarry(scene, carried, id); else if (!options.save) applyCarry(scene, null, id); // opened directly: what the story gave before it
-  if (options.save) { try { restore(scene, options.save); } catch (err) { console.error('save could not be restored; starting fresh', err); store.clear(); carried = null; scene = new Ctor(); } }
+  if (options.save) { try { if(!restore(scene,options.save))throw Error('Invalid save version'); resumedSave=(scene.data.id??scene.data.name)===options.save.scene; } catch (err) { resumedSave=false; console.error('save could not be restored; starting fresh', err); store.clear(); carried = null; scene = new Ctor(); } }
   if (options.save && scene.completed && endsTheStory(id)) scene.startEnding?.({ at: 'card' }); // a reload after the end: the card, and a new journey
   if(options.natural)acquisition.naturalCarry(scene.player.abilities);else acquisition.seed(scene.player.abilities);
   bossClock.reset(scene);
@@ -156,7 +175,7 @@ function startScene(id, options = {}) {
 
 const startId = params.get('scene') ?? saved?.scene ?? PROJECT.webStart;
 try { startScene(startId, { save: !params.has('scene') && saved && saved.scene === startId ? saved : null }); }
-catch (err) { console.error('boot failed with the saved progress; starting from the beginning', err); store.clear(); carried = null; startScene(PROJECT.webStart); }
+catch (err) { resumedSave=false; console.error('boot failed with the saved progress; starting from the beginning', err); store.clear(); carried = null; startScene(PROJECT.webStart); }
 document.getElementById('hint')?.remove();
 
 // Transition timer is tied to its originating scene. A reset/load cannot advance a different scene.
@@ -183,23 +202,30 @@ function finishTransition() {
 
 // --- start and input
 const startButton = document.getElementById('start');
+const startSound=document.getElementById('start-sound');
+if(startSound){startSound.checked=readSoundPreference();startSound.addEventListener('change',()=>{writeSoundPreference(startSound.checked);applySoundChoice(startSound.checked);});}
+// Browser autoplay policy may leave the original AudioContext suspended or refuse it.
+// Best effort at URL open; the first real title gesture and Play retry the SAME context.
+const requestedTitleSound=()=>startSound?startSound.checked:readSoundPreference();
+if(menu)applySoundChoice(requestedTitleSound());
+function unlockTitleAudio(e){if(menu&&e?.isTrusted!==false){audio.userActivated=true;if(requestedTitleSound())applySoundChoice(true);}}
+// Touch activation may arrive on pointerup/touchend rather than pointerdown.
+for(const event of ['pointerdown','pointerup','touchend','click','keydown']){menu?.addEventListener(event,unlockTitleAudio);rotateScreen?.addEventListener(event,unlockTitleAudio);}
 const legend=document.getElementById('touch-legend');
 if(mobile&&legend){legend.hidden=false;for(const [key,label] of LEGEND){const item=document.createElement('span');item.className='legend-item';item.append(controlIcon(document,key),document.createTextNode(label));legend.appendChild(item);}}
 if (startButton) {
-  const continuing = saved && !params.has('scene') && saved.scene === startId;
-  startButton.textContent = continuing ? (mobile?'Continue full screen':'Continue') : (mobile?'Play full screen':'Play');
+  startButton.textContent = resumedSave && !params.has('scene') ? 'Continue' : 'Play';
 }
-function begin(muted = false) {
+function begin(e) {
   if (!menu) return;
+  if(e?.isTrusted!==false)audio.userActivated=true;
   // The original AudioDirector and composition are unchanged. Start after explicit Play.
   if (mobile) void display.enter();
-  audio.start();
-  if (muted && audio.enabled) audio.toggle();
+  applySoundChoice(requestedTitleSound());
   menu.remove(); menu = null;
   clearInputs(); refreshDisplay(); window.focus();
 }
-startButton?.addEventListener('click',() => begin(false));
-document.getElementById('startMuted')?.addEventListener('click',() => begin(true));
+startButton?.addEventListener('click',begin);
 window.addEventListener('keydown', (e) => {
   const tag=e.target?.tagName;
   if (panel && (e.code==='Escape'||(e.code==='KeyP' && !['TEXTAREA','INPUT'].includes(tag)))) { e.preventDefault(); togglePanel(); return; }
@@ -254,32 +280,32 @@ function togglePanel() {
   clearInputs(); touch?.setEnabled(false); audio.ctx?.suspend?.();
   const save = snapshot(scene, { lang, now: Date.now(), build: BUILD });
   panel = document.createElement('div');
-  panel.id = 'savepanel'; panel.setAttribute('role','dialog'); panel.setAttribute('aria-modal','true'); panel.setAttribute('aria-label','Paused — save and progress');
+  panel.id = 'savepanel'; panel.setAttribute('role','dialog'); panel.setAttribute('aria-modal','true'); panel.setAttribute('aria-label','Paused: save and progress');
   Object.assign(panel.style, { position: 'fixed', left: '50%', top: '50%', transform: 'translate(-50%,-50%)', width: 'min(34rem, calc(100% - 32px))', boxSizing: 'border-box', padding: '1rem 1.25rem', background: 'rgba(5,9,15,.94)', border: '1px solid #334b58', color: '#e4e9dd', font: '14px/1.6 system-ui, sans-serif', zIndex: 10 });
   const mins = Math.floor(save.stats.ticks / 3600), secs = Math.floor(save.stats.ticks / 60) % 60;
   const region = t(lang, scene.data.overlayTitle ? scene.data.overlayTitle[0] : 'overlay.title1');
-  panel.innerHTML = `<b style="color:#d8b77a">Paused · Save and progress</b><br>`
+  panel.innerHTML = `<b style="color:#d8b77a">Paused</b><br>`
     + `Region: ${region} · Anchor: ${save.checkpoint ? t(lang, 'wp.title.' + save.checkpoint) : ('none')}<br>`
     + `Time ${mins}:${String(secs).padStart(2, '0')} · Deaths ${save.stats.deaths} · Kills ${save.stats.kills} · Dash: ${save.abilities.dash ? '✓' : '✗'} · Chant: ${save.abilities.chant ? '✓' : '✗'}<br>`
-    + `<label>Save code (copy it to carry progress elsewhere)<br><textarea id="savecode" readonly style="width:100%;height:4.5em;font:11px monospace;background:#0b1118;color:#9fb4bd;border:1px solid #334b58">${encode(save)}</textarea></label>`
-    + `<div style="display:flex;gap:.5rem;flex-wrap:wrap;margin-top:.5rem"><button id="copycode">Copy</button><button id="savenow">Save now</button><button id="resetsave">Reset save</button><button id="closepanel">Resume (P)</button><button id="fullscreenpanel">Full screen</button><button id="soundpanel">Sound</button><button id="retryanchor">Retry anchor</button></div>`
-    + `<label style="display:block;margin-top:.6rem">Load a save code<br><textarea id="loadcode" style="width:100%;height:3em;font:11px monospace;background:#0b1118;color:#9fb4bd;border:1px solid #334b58"></textarea></label><button id="loadbtn">Load</button> <span id="loadmsg" role="status" aria-live="polite" style="color:#e3c388"></span>`;
+    + `<label>Save code<br><textarea id="savecode" readonly style="width:100%;height:4.5em;font:11px monospace;background:#0b1118;color:#9fb4bd;border:1px solid #334b58">${encode(save)}</textarea></label>`
+    + `<div style="display:flex;gap:.5rem;flex-wrap:wrap;margin-top:.5rem"><button id="copycode">Copy</button><button id="savenow">Save</button><button id="resetsave">Reset save</button><button id="closepanel">Resume</button><button id="fullscreenpanel">Full screen</button><button id="soundpanel">Sound</button><button id="retryanchor">Retry checkpoint</button></div>`
+    + `<label style="display:block;margin-top:.6rem">Load save code<br><textarea id="loadcode" style="width:100%;height:3em;font:11px monospace;background:#0b1118;color:#9fb4bd;border:1px solid #334b58"></textarea></label><button id="loadbtn">Load</button> <span id="loadmsg" role="status" aria-live="polite" style="color:#e3c388"></span>`;
   document.body.appendChild(panel);
   for (const b of panel.querySelectorAll('button')) Object.assign(b.style, { padding: '.3rem .8rem', background: '#d8b77a', border: 0, color: '#05090f', fontWeight: 600, cursor: 'pointer' });
   panel.querySelector('#closepanel').onclick = togglePanel;
-  if(mobile){const f=panel.querySelector('#fullscreenpanel');f.textContent=display.state.fullscreen?'Exit full screen':'Enter full screen';f.onclick=()=>{void display.toggle().then(()=>{if(panel)f.textContent=display.state.fullscreen?'Exit full screen':'Enter full screen';});};} else panel.querySelector('#fullscreenpanel').hidden=true;
+  if(mobile){const f=panel.querySelector('#fullscreenpanel');f.textContent=display.state.fullscreen?'Exit full screen':'Full screen';f.onclick=()=>{void display.toggle().then(()=>{if(panel)f.textContent=display.state.fullscreen?'Exit full screen':'Full screen';});};} else panel.querySelector('#fullscreenpanel').hidden=true;
   const soundPanel=panel.querySelector('#soundpanel');
-  const refreshSound=()=>{soundPanel.textContent=audio.enabled?'Mute sound':'Enable sound';};
-  refreshSound();soundPanel.onclick=()=>{audio.toggle();refreshSound();};
+  const refreshSound=()=>{soundPanel.textContent=audio.enabled?'Mute':'Unmute';};
+  refreshSound();soundPanel.onclick=()=>{const desired=!audio.enabled;writeSoundPreference(desired);applySoundChoice(desired);if(desired&&!canPlay())audio.ctx?.suspend?.();refreshSound();};
   panel.querySelector('#retryanchor').onclick=()=>{togglePanel();inputs.set('menu:retry',['restart']);inputs.release('menu:retry');};
   panel.querySelector('#closepanel').focus();
   if (localSaveOK === false) panel.querySelector('#loadmsg').textContent = localWarningText;
-  panel.querySelector('#savenow').onclick = () => { const ok = saveProgress(save); panel.querySelector('#loadmsg').textContent = ok ? 'Saved locally.' : SAVE_FAILURE; };
-  panel.querySelector('#resetsave').onclick = () => { if (!window.confirm('Start a new journey? This will remove your previous local save if browser storage allows it.')) return; clearForNewJourney(); carried = null; togglePanel(); startScene(PROJECT.webStart); };
+  panel.querySelector('#savenow').onclick = () => { const ok = saveProgress(save); panel.querySelector('#loadmsg').textContent = ok ? 'Saved.' : SAVE_FAILURE; };
+  panel.querySelector('#resetsave').onclick = () => { if (!window.confirm('Reset your save and start over?')) return; clearForNewJourney(); carried = null; togglePanel(); startScene(PROJECT.webStart); };
   panel.querySelector('#copycode').onclick = () => {
     const panelRef = panel;
     const ta = panelRef.querySelector('#savecode'); ta.select();
-    const report = (ok) => { if (panel !== panelRef) return; panelRef.querySelector('#loadmsg').textContent = ok ? 'Copied.' : 'Copy unavailable. Select and copy the save code manually.'; };
+    const report = (ok) => { if (panel !== panelRef) return; panelRef.querySelector('#loadmsg').textContent = ok ? 'Copied.' : 'Select and copy the save code.'; };
     const fallback = () => { try { report(document.execCommand?.('copy') === true); } catch { report(false); } };
     if (navigator.clipboard?.writeText) navigator.clipboard.writeText(ta.value).then(() => report(true)).catch(fallback);
     else fallback();
@@ -312,7 +338,9 @@ function frame(now) {
     if (speaker.textContent !== message.speaker) speaker.textContent = message.speaker;
     speaker.hidden = !message.speaker;
     if (words.textContent !== message.text) words.textContent = message.text;
-    touch.setInteractReady(!!scene._nearby,scene._nearby===scene.relay);
+    const nearby=scene._nearby,npc=!!nearby&&scene.souls?.includes(nearby);
+    const point=npc?worldPoint(scene,renderer,renderer.r.root.getBoundingClientRect?.(),nearby.x,nearby.y-74):null;
+    touch.setInteractReady(!!nearby,nearby===scene.relay,npc,point);
     touch.setContinue(inputAllowed()&&bossClock.ready(scene),endsTheStory(scene.data.id));
   }
   if(finalTransition&&scene.ending)finalTransition=null;

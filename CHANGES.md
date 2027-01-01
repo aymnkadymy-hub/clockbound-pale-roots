@@ -1,5 +1,14 @@
 # Changes
 
+## Mobile V2.4 (2027-01-01)
+
+- Simplified Play or Continue and optional settings. Sound defaults on, with a user-gesture fallback when autoplay is blocked.
+- Enlarged and reorganized touch controls; nearby souls offer a contextual E button.
+- Kept the close camera during ordinary exploration and combat, with the wider view reserved for boss encounters, the map and the ending.
+- Added short nonverbal procedural effects for NPC interactions and shortened English presentation.
+
+Story, region order, boss rules, movement, damage, hitboxes, world maps, artwork and the original musical score remain unchanged. Automated checks passed 102/102; physical V2.4 playtesting is pending.
+
 ## Mobile V2.3.1 (2027-01-01)
 
 The browser adaptation modifies the presentation, input handling, lifecycle and save feedback of the original browser game. Original story, procedural sound source, asset files, core combat rules and region order are retained.

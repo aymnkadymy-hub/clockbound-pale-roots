@@ -223,10 +223,12 @@ export class GameRenderer {
 
   prompt(w) {
     if (!w.nearby) return '';
+    if(this.lang==='en-touch'&&w.promptKey()==='soul.prompt')return ''; // contextual accessible E button is screen-space
     const label = t(this.lang, w.promptKey()), rtl = isRtl(this.lang);
     if (!label) return '';
     // a small key cap, nothing more
-    return `<rect x="-11" y="20" width="22" height="22" rx="4" fill="rgba(5,9,14,0.7)" stroke="#9c8552" stroke-width="0.9"/>` + svgText(0, 36, label, 13, '#d9c391', 'middle', rtl);
+    const width=this.lang==='en-touch'?Math.max(22,label.length*8+12):22;
+    return `<rect x="${-width/2}" y="20" width="${width}" height="22" rx="4" fill="rgba(5,9,14,0.7)" stroke="#9c8552" stroke-width="0.9"/>` + svgText(0, 36, label, 13, '#d9c391', 'middle', rtl);
   }
 
   dummyLabel() {

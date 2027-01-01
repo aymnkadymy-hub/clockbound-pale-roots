@@ -19,8 +19,8 @@
 <div id="mobile-message" role="status" aria-live="polite" hidden><strong></strong><span></span></div>
 <section id="rotate-screen" role="dialog" aria-labelledby="rotate-title" aria-modal="true" hidden>
   <div class="rotate-card"><svg viewBox="0 0 100 72" aria-hidden="true"><rect x="14" y="4" width="30" height="56" rx="4"/><path d="M50 10H78Q90 10 90 22V30M83 24l7 6 6-6"/><rect x="46" y="38" width="48" height="28" rx="4"/></svg>
-  <h2 id="rotate-title">Rotate to landscape</h2><p>Clockbound is played in landscape. Rotate your phone to continue.</p>
-  <button id="rotate-fullscreen" class="menu-button" type="button">Enter full screen</button>
+  <h2 id="rotate-title">Rotate your phone</h2><p>Landscape is required.</p>
+  <button id="rotate-fullscreen" class="menu-button" type="button">Full screen</button>
   <p id="rotate-status" role="status"></p></div>
 </section>
 <p id="display-notice" role="status" aria-live="polite" hidden></p>
@@ -31,13 +31,17 @@
       <path d="M40 6v7m0 54v7M6 40h7m54 0h7M18 18l5 5m34 34 5 5m0-44-5 5M23 57l-5 5M40 40 40 21l-3 4m3 15 19 10-6-1M40 40l-5 25-9 9m9-9 9 5m-9-5-12-2"/>
       <circle cx="40" cy="40" r="3" fill="currentColor"/>
     </svg>
-    <p class="title-kicker">THE KINGDOM OF ZARIA</p>
     <h1 id="title">Clockbound<span>Pale Roots</span></h1>
-    <p class="title-story">Zaria lies silent. A nameless Shard wakes on cold glass. Follow the pale roots.</p>
-    <div class="title-actions"><button id="start" type="button">Play</button><button id="startMuted" class="menu-secondary" type="button">Play without sound</button></div>
-    <p class="title-info">Local saves · Touch, keyboard and gamepad<br>Landscape only on phones.</p>
-    <details class="control-help"><summary>Controls</summary><div id="touch-legend" hidden></div><p><b>Move</b> A/D or arrow keys · <b>Jump</b> Space · <b>Blade</b> J · <b>Slide</b> Z · <b>Guard</b> S · <b>Break guard</b> S+J · <b>Walk</b> C · <b>Interact</b> E</p><p><b>Map</b> Tab · <b>Retry</b> R · <b>Sound</b> M · <b>Pause/save</b> P. Other abilities unlock as the story progresses.</p></details>
+    <div class="title-actions"><button id="start" type="button">Play</button></div>
   </div>
+  <details class="title-settings">
+    <summary aria-label="Settings" title="Settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v3m0 12v3M3 12h3m12 0h3M5.6 5.6l2.1 2.1m8.6 8.6 2.1 2.1m0-12.8-2.1 2.1m-8.6 8.6-2.1 2.1M12 7a5 5 0 1 0 0 10 5 5 0 0 0 0-10Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg></summary>
+    <div class="settings-body">
+      <h2>Settings</h2>
+      <label class="sound-choice"><span>Sound</span><input id="start-sound" type="checkbox" checked aria-label="Sound on"></label>
+      <details class="control-help"><summary>Controls</summary><div id="touch-legend" hidden></div><p><b>Move</b> A/D or arrows · <b>Jump</b> Space · <b>Blade</b> J · <b>Slide</b> Z · <b>Guard</b> S · <b>Break guard</b> S+J · <b>Walk</b> C · <b>Interact</b> E</p><p><b>Map</b> Tab · <b>Retry</b> R · <b>Sound</b> M · <b>Pause</b> P. More abilities unlock as you play.</p></details>
+    </div>
+  </details>
 </section>
 <script type="module" src="./main.js"></script>
 </body>

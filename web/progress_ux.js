@@ -1,11 +1,11 @@
 // UI-only acquisition/continuation policy. It never creates an ability or edits health,
 // damage, hitboxes, level geometry, time or quest requirements.
 export const GIFTS=Object.freeze({
-  dash:{name:'Temporal Dash',glyph:'»',hint:'Tap Dash to make a temporal dash.'},
-  chant:{name:'Crystal Chant',glyph:'♪',hint:'Tap Chant; hold for a stronger wave.'},
+  dash:{name:'Temporal Dash',glyph:'»',hint:'Tap Dash.'},
+  chant:{name:'Crystal Chant',glyph:'♪',hint:'Tap Chant. Hold for a stronger wave.'},
   glide:{name:'Silk Glide',glyph:'⌁',hint:'Hold Jump while falling.'},
-  airJump:{name:'Glass Step',glyph:'↑',hint:'Jump again while airborne.'},
-  lastSecond:{name:'The Last Second',glyph:'◷',hint:'Tap Rewind to return one second.'},
+  airJump:{name:'Glass Step',glyph:'↑',hint:'Jump again in the air.'},
+  lastSecond:{name:'The Last Second',glyph:'◷',hint:'Tap Rewind to go back one second.'},
 });
 export class AcquisitionObserver {
   constructor(){this.known=new Set();this.queue=[];}
@@ -40,13 +40,14 @@ export function safeCinematic(scene) {
   if((b.shockwaves?.length??0)||(b.spears?.length??0)||(b.webs?.length??0))return false;
   return !(p.body.floorSolid?.thin||p.body.floorSolid?.wade||p.body.floorSolid?.slick);
 }
-export function heroPoint(scene,renderer,rect) {
+export function worldPoint(scene,renderer,rect,x,y) {
   if(!rect||!(rect.width>0)||!(rect.height>0))return null;
   const [w,h]=renderer.r.viewport,s=Math.min(rect.width/w,rect.height/h);
   const frame=renderer.mobileFrame;const [cx,cy]=scene.camera.center(),zoom=frame?.zoom??1;
-  return {x:rect.left+(rect.width-w*s)/2+(w/2+(scene.player.x-(frame?.cx??cx))*zoom)*s,
-    y:rect.top+(rect.height-h*s)/2+(h/2+(scene.player.y-24-(frame?.cy??cy))*zoom)*s};
+  return {x:rect.left+(rect.width-w*s)/2+(w/2+(x-(frame?.cx??cx))*zoom)*s,
+    y:rect.top+(rect.height-h*s)/2+(h/2+(y-(frame?.cy??cy))*zoom)*s};
 }
+export function heroPoint(scene,renderer,rect){return worldPoint(scene,renderer,rect,scene.player.x,scene.player.y-24);}
 // 4-second original relay handoff: darkness builds, clock glows briefly, then
 // the next stage replaces it without an added stall. Unsafe scenes only show icon.
 export function transitionVisual(elapsed,safe,reduced=false){

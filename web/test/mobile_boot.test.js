@@ -1,4 +1,4 @@
-import {test} from 'node:test';
+import {test,mock} from 'node:test';
 import assert from 'node:assert/strict';
 import {MiniDocument,MiniElement} from '../../engine/render/minidom.js';
 
@@ -28,7 +28,7 @@ class Document extends MiniDocument {
 }
 test('actual mobile bootstrap waits for Play, routes touch, pauses and resumes original ticks', async ()=>{
   const doc=new Document();
-  for(const id of ['stage','stats','help','start','startMuted','mobile-message','save-warning']){doc.ids[id]=new Element(id.startsWith('start')?'button':'div');doc.body.appendChild(doc.ids[id]);}
+  for(const id of ['stage','stats','help','start','start-sound','mobile-message','save-warning']){doc.ids[id]=new Element(id.startsWith('start')?'button':'div');doc.body.appendChild(doc.ids[id]);}
   const win=new Element('window');win.CLOCKBOUND_QUERY='?touch=1&lang=ar';win.localStorage=null;
   globalThis.window=win;globalThis.document=doc;globalThis.matchMedia=()=>({matches:false});
   let frame;globalThis.requestAnimationFrame=cb=>{frame=cb;};
@@ -36,7 +36,8 @@ test('actual mobile bootstrap waits for Play, routes touch, pauses and resumes o
   const scene=win.clockbound.scene,initial=scene.tickCount;
   let now=performance.now();
   frame(now+=100);assert.equal(scene.tickCount,initial);assert.equal(win.clockbound.renderer.lang,'en-touch');
-  doc.ids.startMuted.fire('click');assert.equal(win.clockbound.audio.enabled,false);
+  assert.equal(doc.ids.start.textContent,'Play');assert.equal(doc.ids['start-sound'].checked,true);
+  doc.ids['start-sound'].checked=false;doc.ids['start-sound'].fire('change');doc.ids.start.fire('click');assert.equal(win.clockbound.audio.enabled,false);
   frame(now+=100);assert.ok(scene.tickCount>initial);
   const root=doc.body.children.find(n=>n.id==='touch');assert.equal(root.hidden,false);
   const btn=root.children.flatMap(c=>c.children).find(c=>c.dataset.action==='left');
@@ -45,7 +46,7 @@ test('actual mobile bootstrap waits for Play, routes touch, pauses and resumes o
   win.fire('keydown',{code:'KeyP',target:doc.body});assert.equal(root.hidden,true);
   const savePanel=doc.body.children.find(n=>n.id==='savepanel');
   savePanel.querySelector('#savenow').onclick();
-  assert.match(savePanel.querySelector('#loadmsg').textContent,/could not be saved locally/i);
+  assert.match(savePanel.querySelector('#loadmsg').textContent,/could not save/i);
   assert.equal(doc.ids['save-warning'].hidden,false);
   const paused=scene.tickCount;frame(now+=100);assert.equal(scene.tickCount,paused);
   win.fire('keydown',{code:'Escape',target:doc.body});assert.equal(root.hidden,false);
@@ -82,7 +83,7 @@ import {snapshot,encode} from '../game/save.js';
 import {CradleScene} from '../game/scene_cradle.js';
 test('booting a completed saved region restores its original successor after Play and persists it',async()=>{
   const doc=new Document();
-  for(const id of ['stage','stats','help','start','startMuted','mobile-message','save-warning']){doc.ids[id]=new Element(id.startsWith('start')?'button':'div');doc.body.appendChild(doc.ids[id]);}
+  for(const id of ['stage','stats','help','start','start-sound','mobile-message','save-warning']){doc.ids[id]=new Element(id.startsWith('start')?'button':'div');doc.body.appendChild(doc.ids[id]);}
   const prior=new CradleScene();prior.completed=true;
   const mem=new Map([['clockbound.save.v2',encode(snapshot(prior,{build:'dev'}))]]);
   const win=new Element('window');win.CLOCKBOUND_QUERY='?touch=1';
@@ -90,39 +91,39 @@ test('booting a completed saved region restores its original successor after Pla
   globalThis.window=win;globalThis.document=doc;
   let frame;globalThis.requestAnimationFrame=cb=>{frame=cb;};
   await import('../main.js?completed-save-test');
-  assert.equal(doc.ids.start.textContent,'Continue full screen');
+  assert.equal(doc.ids.start.textContent,'Continue');
   assert.equal(win.clockbound.scene.data.id,'cradle');
   let now=performance.now();frame(now+=100);assert.equal(win.clockbound.scene.data.id,'cradle');
-  doc.ids.startMuted.fire('click');frame(now+=100);
+  doc.ids['start-sound'].checked=false;doc.ids.start.fire('click');frame(now+=100);
   assert.equal(win.clockbound.scene.data.id,'crypts');
   assert.equal(win.clockbound.store.load().scene,'crypts');
   assert.equal(doc.ids['save-warning'].hidden,true);
   win.fire('keydown',{code:'KeyP',target:doc.body});
   const panel=doc.body.children.find(n=>n.id==='savepanel');
   panel.querySelector('#savenow').onclick();
-  assert.equal(panel.querySelector('#loadmsg').textContent,'Saved locally.');
+  assert.equal(panel.querySelector('#loadmsg').textContent,'Saved.');
   win.clockbound.store.storage={getItem:()=>null,setItem(){}};
   panel.querySelector('#savenow').onclick();
-  assert.match(panel.querySelector('#loadmsg').textContent,/could not be saved locally/i);
+  assert.match(panel.querySelector('#loadmsg').textContent,/could not save/i);
   assert.equal(doc.ids['save-warning'].hidden,false);
 });
 
 test('manual reset starts a fresh region, warns specifically if prior save could not clear, then hides warning on verified clear',async()=>{
   const doc=new Document();
-  for(const id of ['stage','stats','help','start','startMuted','mobile-message','save-warning']){doc.ids[id]=new Element(id.startsWith('start')?'button':'div');doc.body.appendChild(doc.ids[id]);}
+  for(const id of ['stage','stats','help','start','start-sound','mobile-message','save-warning']){doc.ids[id]=new Element(id.startsWith('start')?'button':'div');doc.body.appendChild(doc.ids[id]);}
   const savedCode=encode(snapshot(new CradleScene(),{build:'dev'}));
   const mem=new Map([['clockbound.save.v2',savedCode]]);
   const win=new Element('window');win.CLOCKBOUND_QUERY='?touch=1&scene=crypts';win.confirm=()=>true;
   win.localStorage={getItem:k=>mem.get(k)??null,setItem:(k,v)=>mem.set(k,v),removeItem(){}};
   globalThis.window=win;globalThis.document=doc;let frame;globalThis.requestAnimationFrame=cb=>{frame=cb;};
-  await import('../main.js?manual-reset-test');doc.ids.startMuted.fire('click');
+  await import('../main.js?manual-reset-test');doc.ids['start-sound'].checked=false;doc.ids.start.fire('click');
   win.fire('keydown',{code:'KeyP',target:doc.body});
   doc.body.children.find(n=>n.id==='savepanel').querySelector('#resetsave').onclick();
   assert.equal(win.clockbound.scene.data.id,'cradle');assert.equal(mem.get('clockbound.save.v2'),savedCode);
-  assert.equal(doc.ids['save-warning'].hidden,false);assert.match(doc.ids['save-warning'].textContent,/previous local save could not be cleared/i);
+  assert.equal(doc.ids['save-warning'].hidden,false);assert.match(doc.ids['save-warning'].textContent,/could not clear the old save/i);
   win.fire('keydown',{code:'KeyP',target:doc.body});
   const panel=doc.body.children.find(n=>n.id==='savepanel');
-  assert.match(panel.querySelector('#loadmsg').textContent,/may return if you reload/i);
+  assert.match(panel.querySelector('#loadmsg').textContent,/may return when you reload/i);
   win.clockbound.store.storage.removeItem=k=>mem.delete(k);
   panel.querySelector('#resetsave').onclick();
   assert.equal(mem.has('clockbound.save.v2'),false);assert.equal(doc.ids['save-warning'].hidden,true);
@@ -130,23 +131,23 @@ test('manual reset starts a fresh region, warns specifically if prior save could
 
 test('ending new journey still restarts the original first region and warns when deletion is rejected',async()=>{
   const doc=new Document();
-  for(const id of ['stage','stats','help','start','startMuted','mobile-message','save-warning']){doc.ids[id]=new Element(id.startsWith('start')?'button':'div');doc.body.appendChild(doc.ids[id]);}
+  for(const id of ['stage','stats','help','start','start-sound','mobile-message','save-warning']){doc.ids[id]=new Element(id.startsWith('start')?'button':'div');doc.body.appendChild(doc.ids[id]);}
   const savedCode=encode(snapshot(new CradleScene(),{build:'dev'}));
   const mem=new Map([['clockbound.save.v2',savedCode]]);
   const win=new Element('window');win.CLOCKBOUND_QUERY='?touch=1&scene=mirror';
   win.localStorage={getItem:k=>mem.get(k)??null,setItem:(k,v)=>mem.set(k,v),removeItem(){throw Error('denied')}};
   globalThis.window=win;globalThis.document=doc;let frame;globalThis.requestAnimationFrame=cb=>{frame=cb;};
-  await import('../main.js?ending-reset-test');doc.ids.startMuted.fire('click');
+  await import('../main.js?ending-reset-test');doc.ids['start-sound'].checked=false;doc.ids.start.fire('click');
   const mirror=win.clockbound.scene;mirror.startEnding({at:'card'});
   mirror.ending.t=2;mirror.ending.press();assert.equal(mirror.ending.newJourney,true);
   frame(performance.now()+100);
   assert.equal(win.clockbound.scene.data.id,'cradle');assert.equal(mem.get('clockbound.save.v2'),savedCode);
-  assert.equal(doc.ids['save-warning'].hidden,false);assert.match(doc.ids['save-warning'].textContent,/previous local save could not be cleared/i);
+  assert.equal(doc.ids['save-warning'].hidden,false);assert.match(doc.ids['save-warning'].textContent,/could not clear the old save/i);
 });
 
 test('portrait launch gate, direct Play fullscreen gesture, native exit and rotation pause on actual bootstrap',async()=>{
   const doc=new Document();
-  for(const id of ['stage','stats','help','start','startMuted','mobile-message','save-warning','rotate-screen','rotate-fullscreen','rotate-status','display-notice']){doc.ids[id]=new Element(id.startsWith('start')||id==='rotate-fullscreen'?'button':'div');doc.body.appendChild(doc.ids[id]);}
+  for(const id of ['stage','stats','help','start','start-sound','mobile-message','save-warning','rotate-screen','rotate-fullscreen','rotate-status','display-notice']){doc.ids[id]=new Element(id.startsWith('start')||id==='rotate-fullscreen'?'button':'div');doc.body.appendChild(doc.ids[id]);}
   const win=new Element('window');win.CLOCKBOUND_QUERY='?touch=1';win.localStorage=null;win.innerWidth=411;win.innerHeight=887;
   const orientation=new Element('orientation');orientation.type='portrait-primary';let lockCalls=0;orientation.lock=async()=>{lockCalls++;orientation.type='landscape-primary';win.innerWidth=887;win.innerHeight=411;orientation.fire('change')};orientation.unlock=()=>{};
   win.screen={orientation};let fullscreenRequests=0;doc.fullscreenEnabled=true;
@@ -159,7 +160,7 @@ test('portrait launch gate, direct Play fullscreen gesture, native exit and rota
   // Rotate manually; title remains, gameplay still hasn't started.
   orientation.type='landscape-primary';win.innerWidth=887;win.innerHeight=411;orientation.fire('change');
   assert.equal(doc.ids['rotate-screen'].hidden,true);assert.equal(fullscreenRequests,0);frame(now+=100);assert.equal(scene.tickCount,initial);
-  doc.ids.start.fire('click');assert.equal(fullscreenRequests,1,'request made in synchronous Play handler');
+  doc.ids.start.fire('click');assert.equal(fullscreenRequests,1,'request made in synchronous Play handler');assert.equal(win.clockbound.audio.enabled,true);
   await Promise.resolve();await Promise.resolve();await Promise.resolve();
   frame(now+=100);frame(now+=100);assert.ok(scene.tickCount>initial);assert.equal(lockCalls,1);
   const root=doc.body.children.find(n=>n.id==='touch');
@@ -178,11 +179,11 @@ test('portrait launch gate, direct Play fullscreen gesture, native exit and rota
 
 test('actual boss clock after collected reward waits then safely hands off once through original relay timer',async()=>{
   const doc=new Document();
-  for(const id of ['stage','stats','help','start','startMuted','mobile-message','save-warning','unlock-toast']){doc.ids[id]=new Element(id.startsWith('start')?'button':'div');doc.body.appendChild(doc.ids[id]);}
+  for(const id of ['stage','stats','help','start','start-sound','mobile-message','save-warning','unlock-toast']){doc.ids[id]=new Element(id.startsWith('start')?'button':'div');doc.body.appendChild(doc.ids[id]);}
   const win=new Element('window');win.CLOCKBOUND_QUERY='?touch=1&scene=crypts';const storage=new Map();
   win.localStorage={getItem:k=>storage.get(k)??null,setItem:(k,v)=>storage.set(k,v),removeItem:k=>storage.delete(k)};
   globalThis.window=win;globalThis.document=doc;let frame;globalThis.requestAnimationFrame=cb=>{frame=cb;};
-  await import('../main.js?boss-clock-test');doc.ids.startMuted.fire('click');
+  await import('../main.js?boss-clock-test');doc.ids['start-sound'].checked=false;doc.ids.start.fire('click');
   const scene=win.clockbound.scene,b=scene.boss,p=scene.player;
   p.setPosition(b.x,b.floorTop-26);b.health=0;b.active=true;b.state='dead';b.body.enabled=false;
   for(const e of scene.enemies){e.health=0;e.body.enabled=false;scene.gateKills.add(e);}
@@ -212,13 +213,109 @@ test('actual boss clock after collected reward waits then safely hands off once 
 import {TheatreScene} from '../game/scene_theatre.js';
 test('restored completed region carries original ability without replaying acquisition',async()=>{
   const doc=new Document();
-  for(const id of ['stage','stats','help','start','startMuted','mobile-message','save-warning','unlock-toast']){doc.ids[id]=new Element(id.startsWith('start')?'button':'div');doc.body.appendChild(doc.ids[id]);}
+  for(const id of ['stage','stats','help','start','start-sound','mobile-message','save-warning','unlock-toast']){doc.ids[id]=new Element(id.startsWith('start')?'button':'div');doc.body.appendChild(doc.ids[id]);}
   doc.ids['unlock-toast'].hidden=true;
   const prior=new TheatreScene();prior.completed=true;prior.player.abilities.chant=false;
   const storage=new Map([['clockbound.save.v2',encode(snapshot(prior,{build:'dev'}))]]);
   const win=new Element('window');win.CLOCKBOUND_QUERY='?touch=1';win.localStorage={getItem:k=>storage.get(k)??null,setItem:(k,v)=>storage.set(k,v),removeItem:k=>storage.delete(k)};
   globalThis.window=win;globalThis.document=doc;let frame;globalThis.requestAnimationFrame=cb=>{frame=cb;};
-  await import('../main.js?restored-no-acquisition');doc.ids.startMuted.fire('click');frame(performance.now()+100);
+  await import('../main.js?restored-no-acquisition');doc.ids['start-sound'].checked=false;doc.ids.start.fire('click');frame(performance.now()+100);
   assert.equal(win.clockbound.scene.data.id,'garden');assert.equal(win.clockbound.scene.player.abilities.chant,true);
   assert.equal(doc.ids['unlock-toast'].hidden,true);
+});
+
+import {FakeContext} from './title_audio_fixture.js';
+function audioTitleFixture(storage=null){
+  const doc=new Document();
+  for(const id of ['stage','stats','help','start','start-sound','mobile-message','save-warning']){doc.ids[id]=new Element(id==='start'?'button':id==='start-sound'?'input':'div');doc.body.appendChild(doc.ids[id]);}
+  const win=new Element('window');win.CLOCKBOUND_QUERY='?touch=1';win.localStorage=storage;
+  globalThis.window=win;globalThis.document=doc;let frame;globalThis.requestAnimationFrame=cb=>{frame=cb;};
+  return {doc,win,frame:now=>frame(now)};
+}
+test('opening title initializes original score once; first genuine touch resumes that context and effects run',async()=>{
+  mock.timers.enable({apis:['setTimeout']});
+  const old=globalThis.AudioContext;let contexts=0,gesture=false;
+  class TitleContext extends FakeContext {
+    constructor(opts){super(opts);contexts++;this.state=gesture?'running':'suspended';this.resumeCalls=0;}
+    resume(){this.resumeCalls++;if(!gesture)return Promise.reject(Error('autoplay blocked'));this.state='running';return Promise.resolve();}
+    suspend(){this.state='suspended';return Promise.resolve();}
+  }
+  globalThis.AudioContext=TitleContext;
+  try{
+    const {doc,win,frame}=audioTitleFixture();
+    await import('../main.js?title-autoplay-test');
+    const {audio,scene}=win.clockbound,ctx=audio.ctx,score=audio.music._session;
+    assert.equal(doc.ids.start.textContent,'Play');assert.equal(doc.ids['start-sound'].checked,true);
+    assert.equal(contexts,1);assert.equal(ctx.state,'suspended');
+    assert.equal(audio.music.moodName,'crypts','original Cradle mood uses original crypts fallback');
+    assert.equal(score.padVoices.length,6);assert.ok(audio.music.scheduled.beats>=1);
+    doc.ids.help.fire('pointerup',{isTrusted:false});assert.equal(ctx.resumeCalls,0);
+    gesture=true;doc.ids.help.fire('pointerup',{isTrusted:true});
+    assert.equal(ctx.state,'running');assert.equal(contexts,1);assert.equal(audio.music._session,score);
+    const before=ctx.sources.length;ctx.now=.3;scene.events.emit('effect','step',[scene.player.x,scene.player.y],1,{surface:'ash'});
+    assert.ok(ctx.sources.length>before);assert.equal(ctx.sources.at(-1).playing,true);
+    assert.ok(ctx.sources.some(source=>source.loop&&source.playing),'existing ambient loop is scheduled');
+    doc.ids.start.fire('click');frame(performance.now()+100);
+    assert.equal(audio.ctx,ctx);assert.equal(contexts,1);assert.equal(audio.enabled,true);assert.equal(audio.music._session,score);
+    audio.stop();
+  } finally {globalThis.AudioContext=old;mock.timers.reset();}
+});
+
+test('explicit saved mute skips title autoplay, Play still starts, Pause unmute persists and starts original audio',async()=>{
+  mock.timers.enable({apis:['setTimeout']});
+  const old=globalThis.AudioContext;let contexts=0;
+  class TitleContext extends FakeContext {constructor(opts){super(opts);contexts++;}suspend(){this.state='suspended';return Promise.resolve();}}
+  globalThis.AudioContext=TitleContext;
+  try {
+    const mem=new Map([['clockbound.soundPreference','off']]);
+    const storage={getItem:k=>mem.get(k)??null,setItem:(k,v)=>mem.set(k,v),removeItem:k=>mem.delete(k)};
+    const {doc,win,frame}=audioTitleFixture(storage);await import('../main.js?title-muted-test');
+    assert.equal(doc.ids['start-sound'].checked,false);assert.equal(contexts,0);
+    doc.ids.help.fire('pointerup',{isTrusted:true});doc.ids.start.fire('click');frame(performance.now()+100);
+    assert.equal(contexts,0);assert.equal(win.clockbound.audio.enabled,false);
+    win.fire('keydown',{code:'KeyP',target:doc.body});const panel=doc.body.children.find(n=>n.id==='savepanel');
+    panel.querySelector('#soundpanel').onclick();assert.equal(mem.get('clockbound.soundPreference'),'on');assert.equal(contexts,1);
+    panel.querySelector('#closepanel').onclick();assert.equal(win.clockbound.audio.ctx.state,'running');assert.equal(win.clockbound.audio.enabled,true);
+    win.clockbound.audio.stop();
+  }finally{globalThis.AudioContext=old;mock.timers.reset();}
+});
+test('invalid saved region shows Play and audio construction refusal never blocks a new journey',async()=>{
+  const old=globalThis.AudioContext;globalThis.AudioContext=class {constructor(){throw Error('browser denied')}};
+  const invalid=snapshot(new CradleScene(),{build:'dev'});invalid.scene='not-a-region';
+  const mem=new Map([['clockbound.save.v2',encode(invalid)]]);
+  const storage={getItem:k=>mem.get(k)??null,setItem:(k,v)=>mem.set(k,v),removeItem:k=>mem.delete(k)};
+  try{
+    const {doc,win,frame}=audioTitleFixture(storage);await import('../main.js?title-audio-denied-test');
+    assert.equal(doc.ids.start.textContent,'Play');assert.equal(win.clockbound.scene.data.id,'cradle');
+    doc.ids.help.fire('pointerup',{isTrusted:true});doc.ids.start.fire('click');frame(performance.now()+150);
+    assert.ok(win.clockbound.scene.tickCount>0);assert.equal(win.clockbound.audio.ctx,null);
+  }finally{globalThis.AudioContext=old;}
+});
+
+test('actual nearby NPC shows anchored E, tap and keyboard E speak, and prompt disappears when leaving',async()=>{
+  const {doc,win,frame}=audioTitleFixture();await import('../main.js?npc-e-test');
+  doc.ids['start-sound'].checked=false;doc.ids.start.fire('click');
+  const scene=win.clockbound.scene,soul=scene.souls[0],root=doc.body.children.find(n=>n.id==='touch');
+  root.getBoundingClientRect=()=>({left:0,top:0,width:891,height:411});
+  const [left,right,top]=root.children;left.getBoundingClientRect=()=>({left:5,top:270,width:126,height:126});right.getBoundingClientRect=()=>({left:700,top:210,width:188,height:186});top.getBoundingClientRect=()=>({left:780,top:5,width:106,height:52});
+  win.clockbound.renderer.r.root.getBoundingClientRect=()=>({left:0,top:0,width:891,height:411});
+  const anchored=root.children.find(n=>n.dataset.action==='npc-floating'),fixed=right.children.find(n=>n.dataset.action==='npc-fixed');
+  let now=performance.now();frame(now+=100);assert.ok(anchored.hidden&&fixed.hidden);
+  scene.player.setPosition(soul.x,soul.y-26);for(let i=0;i<10;i++)frame(now+=100);
+  assert.equal(anchored.hidden,false);assert.equal(fixed.hidden,true);assert.equal(anchored.children[0].textContent,'E');
+  const before=soul.spoken;anchored.fire('pointerdown',{pointerId:19,button:0,pointerType:'touch'});frame(now+=100);anchored.fire('pointerup',{pointerId:19});assert.equal(soul.spoken,before+1);
+  win.fire('keydown',{code:'KeyE',target:doc.body});frame(now+=100);win.fire('keyup',{code:'KeyE',target:doc.body});assert.equal(soul.spoken,before+2);
+  scene.player.setPosition(140,774);for(let i=0;i<6;i++)frame(now+=100);assert.ok(anchored.hidden&&fixed.hidden);
+});
+
+import {readFileSync} from 'node:fs';
+test('title markup presents one primary Play button and optional sound/controls in Settings',()=>{
+  const html=readFileSync(new URL('../index.html',import.meta.url),'utf8');
+  const title=html.slice(html.indexOf('<section id="help"'),html.indexOf('<script type="module"'));
+  assert.equal((title.match(/<button\b/g)||[]).length,1);
+  assert.match(title,/<button id="start"[^>]*>Play<\/button>/);
+  assert.doesNotMatch(title,/startMuted|Play without sound|Play full screen|title-story|title-info/);
+  assert.match(title,/<details class="title-settings">/);
+  assert.match(title,/<input id="start-sound" type="checkbox" checked/);
+  assert.match(title,/<summary aria-label="Settings"/);
 });

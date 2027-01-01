@@ -1,7 +1,7 @@
 // Plays the synthesised sounds through WebAudio: positional (stereo pan by distance from the
 // camera), softened by a shared reverb, varied per play (rate and gain jitter so nothing
 // repeats identically), throttled, under a quiet ambient bed and the generative music.
-// Starts only after a user gesture, as browsers require. Never touches the simulation.
+// Best-effort title autoplay; native user activation resumes the original context when required. Never touches the simulation.
 import { renderSound, renderImpulse, SAMPLE_RATE, EFFECT_SOUNDS } from './synth.js';
 import { Music } from './music.js';
 
@@ -9,12 +9,12 @@ export class AudioDirector {
   constructor() {
     this.ctx = null; this.master = null; this.sfx = null; this.ambient = null; this.reverb = null; this.music = null;
     this.buffers = new Map(); this.last = new Map();
-    this.enabled = true; this.volume = 0.7; this.cameraX = 0; this._timers = []; this._offs = []; this._mood = 'crypts';
+    this.enabled = true; this.userActivated=false;this._lastSoulSpeak=-Infinity; this.volume = 0.7; this.cameraX = 0; this._timers = []; this._offs = []; this._mood = 'crypts';
   }
 
   /** Create the context (call from a click or keydown). Safe to call repeatedly. */
   start() {
-    if (this.ctx) { if (this.ctx.state === 'suspended') this.ctx.resume(); return; }
+    if (this.ctx) { if (this.ctx.state === 'suspended') { try { this.ctx.resume()?.catch?.(()=>{}); } catch { /* autoplay can be refused until a user gesture */ } } return; }
     const AC = globalThis.AudioContext || globalThis.webkitAudioContext;
     if (!AC) return;
     try { this.ctx = new AC({ sampleRate: SAMPLE_RATE }); } catch { this.ctx = new AC(); } // some browsers refuse a custom rate; buffers resample
@@ -75,6 +75,14 @@ export class AudioDirector {
     offs.push(scene.events.on('organ_break', (x) => this.play('organ_break', x)));
     offs.push(scene.player.on('attacked', () => this.play('swing', scene.player.x, { gain: 0.7 })));
     if (scene.signals) {
+      offs.push(scene.signals.on('soul_spoke', (soul,key) => {
+        if(!this.userActivated||!this.enabled||!this.ctx||this.ctx.state!=='running')return;
+        const now=this.ctx.currentTime;if(now-this._lastSoulSpeak<0.55)return;
+        if(!scene.souls?.includes(soul)||!soul.lines?.includes(key))return; // actual original dialogue event
+        let hash=0;for(const ch of soul.name)hash=(hash*31+ch.charCodeAt(0))>>>0;
+        this._lastSoulSpeak=now;
+        this.play('npc_babble',soul.x,{gain:0.22,rate:0.92+(hash%7)*0.026,jitter:false});
+      }));
       offs.push(scene.signals.on('checkpoint_activated', (cp) => this.play('checkpoint', cp.x)));
       offs.push(scene.signals.on('relic_recovered', () => this.play('relic', scene.player.x)));
       offs.push(scene.signals.on('relay_restored', () => this.play('gate', scene.player.x)));

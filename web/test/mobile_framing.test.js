@@ -13,25 +13,26 @@ import {RiverScene} from '../game/scene_river.js';
 import {ClockworksStoryScene} from '../game/scene_clockworks.js';
 import {MirrorScene} from '../game/scene_mirror.js';
 function stepN(scene,camera,n=90){let frame;for(let i=0;i<n;i++){scene.tick();frame=camera.step(scene);}return frame;}
-test('safe cradle exploration eases to 2.2x and keeps hero within world crop',()=>{
+test('cradle starts and stays at 2.2x while keeping hero within world crop',()=>{
   const scene=new CradleScene(),camera=new MobileFraming();
-  const first=stepN(scene,camera,1);assert.equal(first.zoom,1);
+  const first=stepN(scene,camera,1);assert.equal(first.zoom,2.2);
   const frame=stepN(scene,camera,100);assert.equal(frame.zoom,MOBILE_CAMERA.explorationZoom);assert.equal(frame.policy,'close');
   const hw=576/frame.zoom,hh=324/frame.zoom;
   assert.ok(frame.cx-hw>=scene.player.camera.limitLeft-1e-6);assert.ok(frame.cx+hw<=scene.player.camera.limitRight+1e-6);
   assert.ok(Math.abs(scene.player.x-frame.cx)+60<hw);assert.ok(Math.abs(scene.player.y-frame.cy)+63<hh);
   const screenFraction=63*frame.zoom/648;assert.ok(screenFraction>.20&&screenFraction<.24);
 });
-test('approaching enemy widens smoothly; sudden threats, map, and active bosses restore exact original frame',()=>{
+test('ordinary foes, hostile projectiles and airborne traversal retain close view; map and bosses widen',()=>{
   const scene=new CradleScene(),camera=new MobileFraming();stepN(scene,camera,100);
-  scene.enemies[0].body.cx=scene.player.x+800;scene.tickCount+=1;
-  const widening=camera.step(scene);assert.equal(widening.policy,'wide');assert.ok(widening.zoom<2.2&&widening.zoom>1);
-  scene.enemies[0].body.cx=scene.player.x+500;scene.tickCount+=1;
-  const danger=camera.step(scene);assert.equal(danger.zoom,1);assert.deepEqual([danger.cx,danger.cy],scene.camera.center());
-  scene.enemies[0].body.cx=scene.player.x+1500;scene.input.press('map');scene.tickCount++;
-  assert.equal(camera.step(scene).zoom,1);
-  const crypts=new CryptsScene();crypts.boss.active=true;crypts.frames(1);
-  const fight=new MobileFraming().step(crypts);assert.equal(fight.zoom,1);assert.deepEqual([fight.cx,fight.cy],crypts.camera.center());
+  scene.enemies[0].body.cx=scene.player.x+30;scene.player.body.onFloor=false;
+  scene.projectiles.push({owner:scene.enemies[0],x:scene.player.x+20,life:1});
+  for(let i=0;i<120;i++){scene.tickCount++;const close=camera.step(scene);assert.equal(close.policy,'close');assert.equal(close.zoom,2.2);}
+  scene.input.press('map');scene.tickCount++;assert.equal(camera.step(scene).zoom,1);
+  const crypts=new CryptsScene(),fightCamera=new MobileFraming();crypts.frames(1);assert.equal(fightCamera.step(crypts).zoom,2.2);
+  crypts.boss.active=true;crypts.tickCount++;
+  const widening=fightCamera.step(crypts);assert.equal(widening.policy,'wide');assert.ok(widening.zoom<2.2&&widening.zoom>1);
+  let fight;for(let i=0;i<90;i++){crypts.tickCount++;fight=fightCamera.step(crypts);}
+  assert.equal(fight.zoom,1);assert.deepEqual([fight.cx,fight.cy],crypts.camera.center());
 });
 test('all original regions retain bounds; each live boss forces original 1152×648 framing',()=>{
   for(const Ctor of [CradleScene,CryptsScene,MetropolisScene,TheatreScene,GardenScene,LibraryScene,RiverScene,ClockworksStoryScene,MirrorScene]){
@@ -43,7 +44,7 @@ test('all original regions retain bounds; each live boss forces original 1152×6
       assert.ok(frame.cy-hh>=c.limitTop-1e-6&&frame.cy+hh<=c.limitBottom+1e-6,Ctor.name);
       assert.ok(Math.abs(scene.player.x-frame.cx)<hw&&Math.abs(scene.player.y-frame.cy)<hh,Ctor.name);
     }
-    if(scene.boss){scene.boss.active=true;scene.tickCount++;const wide=camera.step(scene);assert.equal(wide.zoom,1,Ctor.name);assert.deepEqual([wide.cx,wide.cy],scene.camera.center());}
+    if(scene.boss){scene.boss.active=true;let wide;for(let i=0;i<90;i++){scene.tickCount++;wide=camera.step(scene);}assert.equal(wide.zoom,1,Ctor.name);assert.deepEqual([wide.cx,wide.cy],scene.camera.center());}
   }
 });
 test('actual rendered SVG scales only world; identical simulation checksums vs original camera',()=>{
@@ -56,7 +57,7 @@ test('actual rendered SVG scales only world; identical simulation checksums vs o
   assert.match(r.r.world.getAttribute('transform'),/scale\(2\.2\)/);assert.equal(r.r.screen.getAttribute('transform'),null);
   assert.equal(r.r.screen.children.some(n=>n.getAttribute('id')==='hud'),true);
   mobile.enemies[0].body.cx=mobile.player.x+500;r.render();
-  assert.match(r.r.world.getAttribute('transform'),/scale\(1\)/);assert.equal(r.r.screen.getAttribute('transform'),null);
+  assert.match(r.r.world.getAttribute('transform'),/scale\(2\.2\)/);assert.equal(r.r.screen.getAttribute('transform'),null);
   const desktop=new GameRenderer(new MiniDocument(),base);desktop.render();assert.equal(desktop.mobileFrame,undefined);
 });
 
@@ -64,9 +65,25 @@ test('boss death animation and outstanding original reward retain wide presentat
   for(const Ctor of [CryptsScene,TheatreScene,GardenScene,ClockworksStoryScene,MirrorScene]){
     const scene=new Ctor(),boss=scene.boss,camera=new MobileFraming();
     boss.health=0;boss.active=true;if('mode' in boss)boss.mode='dying';else boss.state='dying';
-    assert.equal(camera.step(scene).policy,'critical',Ctor.name);
+    assert.equal(camera.step(scene).policy,'wide',Ctor.name);
     if('mode' in boss)boss.mode='dead';else boss.state='dead';
     if(scene.data.id==='crypts')boss.firstLight={collected:false};else if(scene.data.id==='theatre')boss.echo={collected:false};else if(scene.data.id!=='mirror')boss.reward={collected:false};
-    assert.equal(camera.step(scene).policy,'critical',Ctor.name);
+    assert.equal(camera.step(scene).policy,'wide',Ctor.name);
   }
+});
+
+test('sustained real movement, jump and blade near a normal foe stay 2.2x without simulation divergence',()=>{
+  const a=new CradleScene(),b=new CradleScene(),camera=new MobileFraming();
+  for(const scene of [a,b])scene.enemies[0].body.cx=scene.player.x+250;
+  for(let i=0;i<80;i++){
+    for(const scene of [a,b]){
+      if(i===0)scene.input.press('move_right');
+      if(i===12)scene.input.press('jump');if(i===22)scene.input.release('jump');
+      if(i===30)scene.input.press('attack');if(i===31)scene.input.release('attack');
+      scene.tick();
+    }
+    const frame=camera.step(b);assert.equal(a.checksum(),b.checksum());
+    if(b.player.health>0)assert.equal(frame.zoom,2.2);
+  }
+  assert.ok(b.player.x>140,'actual movement occurred');
 });

@@ -48,25 +48,25 @@ export function createDisplayMode(win,doc,{mobile=false,onChange=()=>{}}={}) {
     if(state.pending)return Promise.resolve(false);
     const root=doc.documentElement, request=root.requestFullscreen||root.webkitRequestFullscreen;
     if(typeof request!=='function'||doc.fullscreenEnabled===false){
-      state.message='Full screen is unavailable in this browser. Rotate to landscape and continue in the browser.';sync();return Promise.resolve(false);
+      state.message='Full screen unavailable. Continue in landscape.';sync();return Promise.resolve(false);
     }
     state.pending=true;state.message='';sync();
     let result;
-    try{result=request.call(root);}catch{state.pending=false;state.message='Full screen was declined. Rotate to landscape and continue in the browser.';sync();return Promise.resolve(false);}
+    try{result=request.call(root);}catch{state.pending=false;state.message='Full screen declined. Continue in landscape.';sync();return Promise.resolve(false);}
     return Promise.resolve(result).then(()=>{
       if(hasFullscreen())return true;
-      state.message='Full screen is unavailable in this browser. Continue in landscape.';
+      state.message='Full screen unavailable. Continue in landscape.';
       return false;
-    }).catch(()=>{state.message='Full screen was declined. Rotate to landscape and continue in the browser.';return false;})
+    }).catch(()=>{state.message='Full screen declined. Continue in landscape.';return false;})
       .finally(()=>{state.pending=false;sync();});
   }
   function exit() {
     if(!hasFullscreen()){unlock();sync();return Promise.resolve(true);}
     const close=doc.exitFullscreen||doc.webkitExitFullscreen;
-    if(typeof close!=='function'){state.message='Use the browser or system Back control to leave full screen.';sync();return Promise.resolve(false);}
+    if(typeof close!=='function'){state.message='Use Back to exit full screen.';sync();return Promise.resolve(false);}
     state.message='';
-    try{return Promise.resolve(close.call(doc)).then(()=>{unlock();sync();return true;}).catch(()=>{state.message='Use the browser or system Back control to leave full screen.';sync();return false;});}
-    catch{state.message='Use the browser or system Back control to leave full screen.';sync();return Promise.resolve(false);}
+    try{return Promise.resolve(close.call(doc)).then(()=>{unlock();sync();return true;}).catch(()=>{state.message='Use Back to exit full screen.';sync();return false;});}
+    catch{state.message='Use Back to exit full screen.';sync();return Promise.resolve(false);}
   }
   const toggle=()=>hasFullscreen()?exit():enter();
   for(const event of ['resize','orientationchange'])win.addEventListener?.(event,sync);

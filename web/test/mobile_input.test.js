@@ -37,7 +37,7 @@ test('gamepad changes and source reuse do not emit duplicate edges',()=>{
 test('English touch labels preserve story strings and region ordering',()=>{
   assert.equal(t('en-touch','cradle.msg.intro'),STRINGS.en['cradle.msg.intro']);
   assert.equal(t('en-touch','ending.card'),STRINGS.en['ending.card']);
-  assert.equal(t('en-touch','hud.death_tip'),'Tap Retry');
+  assert.equal(t('en-touch','hud.death_tip'),'Pause, then Retry checkpoint');
   assert.equal(t('en-touch','crypt.msg.first_light').includes('Dash'),true);
   assert.deepEqual(PROJECT.order,['cradle','crypts','metropolis','theatre','garden','library','river','clockworks','mirror']);
 });
@@ -61,12 +61,17 @@ test('touch DOM handlers capture pointers, cancel independently, gate abilities 
     const touch=installTouchControls({force:true,setSource:(id,a)=>mux.set(id,a),releaseSource:id=>mux.release(id),pause(){},sound:()=>true});
     const find=(key)=>touch.root.children.flatMap(c=>c.children).find(c=>c.dataset.action===key);
     const left=find('left'),attack=find('attack'),guard=find('guard'),dash=find('dash');
+    const slide=find('slide'),jump=find('jump'),leftGroup=touch.root.children[0],rightGroup=touch.root.children[1];
+    assert.deepEqual(leftGroup.children.map(b=>b.dataset.action),['walk','left','right']);
+    assert.ok(rightGroup.children.includes(slide)&&rightGroup.children.includes(guard)&&rightGroup.children.includes(attack)&&rightGroup.children.includes(jump));
     assert.equal(find('interact').hidden,true);touch.setInteractReady(true);assert.equal(find('interact').hidden,false);touch.setInteractReady(false);assert.equal(find('interact').hidden,true);
     assert.equal(left.tagName,'BUTTON'); assert.equal(dash.hidden,true); touch.update({dash:true}); assert.equal(dash.hidden,false);
     left.fire('pointerdown',{pointerId:4});attack.fire('pointerdown',{pointerId:5});
     assert.equal(left.captured,4); assert.equal(attack.captured,5); assert.equal(left.attrs['aria-pressed'],'true');
     assert.deepEqual(input.frame().d,['attack','move_left']);
     attack.fire('pointercancel',{pointerId:5});assert.deepEqual(input.frame().d,['move_left']);
+    slide.fire('pointerdown',{pointerId:6});assert.deepEqual(input.frame().d,['move_left','slide']);slide.fire('pointerup',{pointerId:6});
+    guard.fire('pointerdown',{pointerId:7});attack.fire('pointerdown',{pointerId:5});assert.deepEqual(input.frame().d,['attack','down','guard','move_left']);attack.fire('pointerup',{pointerId:5});guard.fire('pointerup',{pointerId:7});
     guard.fire('pointerdown',{pointerId:7});guard.fire('pointerdown',{pointerId:8});
     guard.fire('lostpointercapture',{pointerId:7});assert.equal(input.isPressed('guard'),true);
     dash.fire('pointerdown',{pointerId:9});touch.update({});assert.equal(input.isPressed('temporal_dash'),false);
@@ -103,4 +108,33 @@ test('actual touch buttons use the same SVG paths as the matching onboarding leg
     }
     assert.notEqual(path(all.find(b=>b.dataset.action==='attack')),ICON_PATHS.continue);
   } finally {globalThis.document=old;}
+});
+
+import {readFileSync} from 'node:fs';
+test('right thumb grid preserves requested exact neighbours and fits both observed visible viewports',()=>{
+  const css=readFileSync(new URL('../mobile.css',import.meta.url),'utf8');
+  const pos=k=>{const match=css.match(new RegExp('\\.touch-right \\[data-action='+k+'\\]\\{grid-row:(\\d+);grid-column:(\\d+)'));assert.ok(match,k);return [Number(match[1]),Number(match[2])];};
+  assert.deepEqual(pos('slide'),[3,1]);assert.deepEqual(pos('attack'),[3,2]);assert.deepEqual(pos('jump'),[3,3]);assert.deepEqual(pos('guard'),[2,2]);
+  assert.deepEqual(pos('dash'),[2,1]);assert.deepEqual(pos('chant'),[2,3]);assert.deepEqual(pos('rewind'),[1,1]);assert.deepEqual(pos('interact'),[1,2]);assert.deepEqual(pos('continue'),[1,2]);
+  function clamp(x,min,max){return Math.min(max,Math.max(min,x));}
+  for(const [w,h] of [[891,411],[855,253]]){
+    const target=clamp(h*.134,48,55),primary=clamp(h*.139,50,57),gap=clamp(h*.017,6,7),raised=clamp(h*.035,10,16);
+    const safeW=w-48,safeH=h-8,block=2*target+primary+2*gap,topTarget=clamp(h*.132,48,54);
+    assert.ok(2*target+gap+3*target+2*gap+10<safeW);
+    assert.ok(block+raised+topTarget+5<safeH,'right grid does not intersect top nav');
+    assert.ok(target>=48&&primary>=50&&raised>=10);
+    if(h===411){assert.equal(target,55);assert.equal(primary,57);assert.equal(topTarget,54);assert.ok(raised>14);assert.ok(target/48>=1.10&&target/48<=1.15);assert.ok(primary/50>=1.10&&primary/50<=1.15);assert.ok(topTarget/48>=1.10&&topTarget/48<=1.15);}
+    else{assert.equal(target,48);assert.equal(primary,50);assert.equal(topTarget,48);assert.equal(raised,10);}
+  }
+});
+
+import {placeNpcPrompt} from '../touch.js';
+test('contextual NPC E projects within the visible rectangle and avoids controls, or falls back safely',()=>{
+  const rect={left:10,top:5,width:891,height:411};
+  const left={left:10,top:280,width:126,height:126},right={left:705,top:210,width:188,height:191},top={left:785,top:5,width:110,height:52};
+  assert.deepEqual(placeNpcPrompt({x:440,y:200},rect,[left,right,top],48),{x:430,y:195});
+  const moved=placeNpcPrompt({x:800,y:250},rect,[left,right,top],48);
+  assert.ok(moved&&(moved.y+rect.top+24+4<=right.top||moved.x+rect.left+24+4<=right.left));
+  assert.equal(placeNpcPrompt({x:-500,y:-500},rect,[left,right,top],48),null);
+  assert.equal(placeNpcPrompt({x:440,y:200},rect,[{left:0,top:0,width:1000,height:1000}],48),null);
 });
