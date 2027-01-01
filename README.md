@@ -8,7 +8,7 @@ This is the complete original browser adventure, adapted for mobile play: nine r
 
 ## Play now
 
-Public browser link: **pending GitHub Pages deployment.**
+**[Play now in your browser](https://aymnkadymy-hub.github.io/clockbound-pale-roots/web/)**
 
 To run the game locally, download or clone the repository, then start a static web server from its root:
 
@@ -71,7 +71,7 @@ Use Node.js 20 or later:
 npm test
 ```
 
-The release verification passed **92 of 92 automated Node.js tests**. The suites cover game systems, progression, rendering logic and mobile shell behavior. A local static-server check also served every release file at a simulated repository subpath, including 107 runtime ES modules and all seven raster assets. These checks do not replace physical-device playthroughs. An earlier mobile build was opened and started on a Samsung Galaxy S24; the V2.3.1 physical-device playthrough and public Pages deployment are not yet verified.
+The release verification passed **92 of 92 automated Node.js tests**. The suites cover game systems, progression, rendering logic and mobile shell behavior. A local static-server check also served every release file at a simulated repository subpath, including 107 runtime ES modules and all seven raster assets. These checks do not replace physical-device playthroughs. An earlier mobile build was opened and started on a Samsung Galaxy S24; the V2.3.1 physical-device playthrough is not yet verified. The public GitHub Pages deployment was checked without an account: both entry pages, the main JavaScript and CSS, and all seven PNG assets returned HTTP 200 and matched the committed bytes.
 
 The source entry is the supported distribution. Optional legacy and bundling tools under `web/tools/` are development utilities, not the live game; the Deno-dependent single-file build is not part of this release.
 
