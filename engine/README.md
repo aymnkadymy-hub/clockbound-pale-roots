@@ -1,13 +1,10 @@
-# Kawn2D engine (working name) — a deterministic 2D engine with SVG art, built for AI authoring
+# Kawn2D: deterministic 2D game engine
 
-Plain JavaScript ES modules, no build step, no dependencies. The same files run in a browser
-(`<script type="module">`), in Node 26 (`node --test`) and in Deno. Everything that matters is
-testable headless: the simulation never touches the DOM, the wall clock or `Math.random`.
+Plain JavaScript ES modules, no build step or runtime dependencies. The browser and Node.js use the same engine modules. The simulation is testable without a DOM, wall-clock time or `Math.random`.
 
 Ideas carried over from the owner's original Kawn engine: fixed-step
 simulation, seeded random streams, input tapes with per-tick checksums, levels as data with
-severity-graded validation, and a solver that proves a level is traversable. Ideas from Monkey
-X's `mojo`: a small surface an AI can hold in its head.
+severity-graded validation, and a solver that checks platform reachability under the configured movement rules. Monkey X's `mojo` informed the small, consistent API.
 
 ## Modules
 | Module | What it gives you |
@@ -22,16 +19,16 @@ X's `mojo`: a small surface an AI can hold in its head.
 | `render/svg_renderer.js` | retained SVG renderer: layers with parallax, dynamic nodes, camera; works on the DOM or on `MiniDocument` |
 | `render/minidom.js` | headless DOM that serialises to SVG text (rasterise with `rsvg-convert`) |
 | `validate.js` | `validateScene(data)` → issues with severities fatal/error/warning/suggestion/optimization; `assertValid` |
-| `solver.js` | `solveReachability(makeScene)` → proven links between platforms (walk, jump, dash) and unreachable platforms; `playLink` lets the engine play a proven link |
+| `solver.js` | `solveReachability(makeScene)` → reachable platforms under the tested movement rules (walk, jump, dash) and platforms not reached; `playLink` replays a successful link |
 | `index.js` | the whole surface in one import: `import { World, Body, SvgRenderer, solveReachability } from './engine/index.js'` |
 
-## Making a game (the shape an AI writes)
+## Making a game
 1. **Level as data** (`web/game/data/*.js`): a list of solids with centre + size, a player spawn, enemies with props, waypoints, lights, parallax layers, signs. Centre-plus-size is Godot's convention, so levels convert mechanically.
 2. **Entities as small classes** that own a `Body` or `Solid`, expose plain fields (`health`, `state`, `facing`), and emit events (`effect`, `damaged`, `defeated`). See `web/game/player.js`, `husk.js`, `dummy.js`.
 3. **A Scene** that lists the tick order and wires events (`web/game/scene.js`). `tick()` = physics step for every entity in tree order, then presentation updates.
 4. **Art as SVG rigs**: pure functions returning SVG markup from a pose (`svg/src/hero.js`). The same function exports static SVG files for artists and draws frames at runtime. Named groups (`cape`, `leg-back`, `mask`, `weapon`) are the animation contract.
-5. **Tests as scenarios** (`web/test/*.test.js`): press actions, advance ticks, check fields. The 234 checks of the original Godot game run in 0.14 s; the bosses and story enemies add their own suites (336 narrative checks in all).
-6. **Prove, don't hope**: `validateScene` before loading, `solveReachability` before shipping a room, a replay tape (`web/test/replay.test.js`) to prove determinism.
+5. **Tests as scenarios**: press actions, advance fixed ticks and check resulting state. See [game tests](../web/test/) and [engine tests](test/); run `npm test` from the repository root.
+6. **Check before shipping**: use `validateScene` to check level data, `solveReachability` to test platform reachability, and [replay tests](../web/test/replay.test.js) to check deterministic execution.
 
 ```js
 import { World, Solid, Body, LAYER } from './core/physics.js';
@@ -45,7 +42,7 @@ world.segmentBlocked(ax, ay, bx, by, LAYER.WORLD);         // line of sight
 ```
 
 ## Where the ideas came from
-`docs/plan/KAWN_IDEAS_AUDIT_2026-10-13.md` lists every module of the owner's Kawn engine with a decision: ported (fixed step, replay tapes, level data, validation, solver, camera dead zone, hit-stop, surfaces, intent-first input), postponed (editor undo commands, level generator, session analytics) or rejected, with the reason.
+The original Kawn engine informed the fixed timestep, replay tapes, level data, validation, reachability solver, camera dead zone, hit-stop, surfaces and intent-first input. Editor undo commands, a level generator and session analytics were postponed. This repository contains the browser implementation, not the earlier planning archive.
 
 ## Rules that keep determinism
 - No `Math.random`, `Date`, `performance.now` or DOM access inside `web/game/` or `engine/core/`.
@@ -53,9 +50,11 @@ world.segmentBlocked(ax, ay, bx, by, LAYER.WORLD);         // line of sight
 - Random numbers only through `Rng` instances owned by the scene.
 - Iterate arrays, never object keys that look like numbers.
 
-## Gates
-```
-node --test engine/test/ web/test/      # narrative checks + engine + replay + validator/solver + audio mock
+## Checks
+Run these commands from the repository root:
+
+```sh
+npm test                               # engine, game, replay, validator/solver and audio tests
 node web/tools/snapshot.js              # headless PNG frames in web/out/snapshots (needs rsvg-convert)
 node svg/src/export_cast.js             # static SVG exports of every character pose
 ```

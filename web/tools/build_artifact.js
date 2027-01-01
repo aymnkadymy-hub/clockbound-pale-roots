@@ -1,4 +1,4 @@
-// Build the page published as a private claude.ai artifact: the bundled game inlined, with
+// Build a single-file artifact with the bundled game inlined, using
 // the page contract the artifact viewer expects (title + style first, no html/body wrapper,
 // assets referenced relatively and uploaded alongside). Usage:
 //   node web/tools/build_artifact.js <out.html>     (run build_dist.js first)

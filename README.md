@@ -63,6 +63,12 @@ The original region progression, boss rules, hitboxes, movement timing and proce
 | `assets/` | Standalone raster artwork |
 | `STORY.md` | Original narrative design notes |
 
+### Follow one action through the code
+
+Start with [`web/main.js`](web/main.js), which loads a region, connects the input devices, advances the simulation at 60 Hz and calls the renderer. A touch press in [`web/touch.js`](web/touch.js) passes through [`web/input_sources.js`](web/input_sources.js) to [`engine/core/input.js`](engine/core/input.js). [`web/game/scene.js`](web/game/scene.js) advances the player and enemies, while [`web/render/game_renderer.js`](web/render/game_renderer.js) draws their state using the SVG rigs in [`svg/src/`](svg/src/).
+
+[`web/game/save.js`](web/game/save.js) handles local progress and portable save codes. [`web/game/journey.js`](web/game/journey.js) defines region order and carry-over, and [`web/audio/director.js`](web/audio/director.js) handles the original procedural audio. See the [engine guide](engine/README.md) for the underlying simulation.
+
 ## Development and verification
 
 Use Node.js 20 or later:
