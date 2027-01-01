@@ -1,5 +1,13 @@
 # Changes
 
+## Mobile V2.10.5 (2027-01-01)
+
+- Progressive Crystal Chant: release after a tap, half charge or full charge for 1, 3 or 5 damage and 0.5, 2 or 5 seconds of cooldown. Continuous charge, a 94.5-pixel maximum aura, bounded physical core, actual countdown and interruption cleanup.
+- Mother Weaver throws silk before the gate lattice completes, has a dedicated procedural score and phase cue, moves faster, offers a low opening and throws short-lived encounter minions. Chant may aim upward once toward her on release; no homing.
+- Valerian takes 25% additional blade damage relative to the existing boss multiplier. Other boss blade damage and his maximum HP are unchanged.
+- Guard and Dash show actual availability; combat effects distinguish real blocks, guard breaks and player hits. Positive milestone healing shows its actual restored HP. Valerian’s spear warning matches its existing hit width.
+- Verified 179 automated Node.js tests. A controlled Weaver input policy won 6 of 12 trials. Physical playthrough and audible-device verification pending.
+
 ## Mobile V2.9.2 (2027-01-01)
 
 - Reduced the two existing Glass Hounds from eight to four HP and added short, rate-limited recoil on valid nonlethal player sword hits. Other enemy health, spawns and boss behavior remain unchanged.

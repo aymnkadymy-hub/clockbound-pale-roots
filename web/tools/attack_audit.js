@@ -30,7 +30,7 @@ import { Rng } from '../../engine/core/rng.js';
 export const START = {
   bellknight: { slam_windup: ['slam'], leap_windup: ['leap'] },
   valerian: { slash_windup: ['slash'], lunge_windup: ['lunge'] },
-  motherweaver: { spin_wind: ['recover'], bite_wind: ['bite'], lunge_wind: ['lunge'], web_wind: ['recover'], descend: ['bite_wind'] },
+  motherweaver: { spin_wind: ['recover'], bite_wind: ['bite'], lunge_wind: ['lunge'], web_wind: ['recover'], descend: ['linger'], brood_wind: ['brood_recover'] },
   clockmaker: { sweep_wind: ['sweep'], gears_wind: ['recover'], pull_wind: ['pull', 'recover'], stop_wind: ['recover'] },
 };
 /** A boss's states that land a blow (mid-attack). */

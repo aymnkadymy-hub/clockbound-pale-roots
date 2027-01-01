@@ -13,6 +13,8 @@ import { waypoint as waypointMarkup } from '../../svg/src/props.js';
 import { bellKnightParts, firstLightMarkup, shockwaveMarkup } from '../../svg/src/bellknight.js';
 import { aristocratParts, houndParts, weaverParts, silkBallMarkup, silkStrandsMarkup } from '../../svg/src/metropolis_cast.js';
 import { valerianParts, organMarkup, spearMarkup, echoMarkup, chantMarkup } from '../../svg/src/valerian.js';
+import {chantEnergyMarkup,chantHandPoint} from '../../svg/src/chant_energy.js';
+import {chantSpec} from '../game/chant_charge.js';
 import { soulParts } from '../../svg/src/souls.js';
 import { mothParts } from '../../svg/src/moth.js';
 import { wardenParts } from '../../svg/src/warden.js';
@@ -20,7 +22,7 @@ import { wraithParts, gargoyleParts, pageMarkup, shardMarkup } from '../../svg/s
 import { carapaceParts } from '../../svg/src/carapace.js';
 import { miteParts, nurseParts } from '../../svg/src/swarm_cast.js';
 import { clockmakerParts, gearMarkup } from '../../svg/src/clockmaker.js';
-import { wormParts, vineParts, frostHuskParts, pikeParts, motherWeaverParts, webMarkup, thinIceMarkup, glideMarkup } from '../../svg/src/garden_river_cast.js';
+import { wormParts, vineParts, frostHuskParts, pikeParts, motherWeaverParts, webMarkup, thinIceMarkup, glideMarkup, redBroodlingMarkup } from '../../svg/src/garden_river_cast.js';
 import { hudMarkup, regionOverlayMarkup, titleCardMarkup, text as svgText } from './hud_view.js';
 import { endingMarkup } from './ending_view.js';
 import { t, isRtl, CLOCKWORKS_SIGN_KEYS, ROOM_LABEL_KEYS } from '../game/strings.js';
@@ -33,7 +35,7 @@ import { biomeOf } from './world/biomes.js';
 import { FORM_LOOK, formDefs, formHalo, formHaloOuter, formCocoon, formScale } from '../../svg/src/boss_forms.js';
 import { TRANSFORM_SECONDS, VOLLEY_TELL, BURST } from '../game/boss_ladder.js';
 
-import {arenaSealMarkup} from './arena_seal_art.js';
+import {arenaSealMarkup,weaverGateSequence} from './arena_seal_art.js';
 import { MobileFraming } from './mobile_framing.js';
 
 const f = (v) => (Math.round(v * 100) / 100).toString();
@@ -55,6 +57,21 @@ export class GameRenderer {
     this.painted = new Painted(opts.assetBase ?? '');
     this.reducedMotion=typeof matchMedia==='function'&&matchMedia('(prefers-reduced-motion: reduce)').matches;
     this.mobileCamera = opts.mobileFraming ? new MobileFraming(this.r.viewport) : null;
+    this.combatMarks=[];this.vitalityMark=null;
+    this.presentationOffs=[
+      scene.events.on('effect',(kind,at,dir,extra)=>{
+        const mark=extra?.source!=='player'?null:kind==='block'?'block':kind==='perfectblock'?'perfect':kind==='cracked'?'broken':kind==='enemy_hit'?'hurt':null;
+        if(!mark||!at||!Number.isFinite(at[0])||!Number.isFinite(at[1]))return;
+        this.combatMarks.push({mark,x:at[0],y:at[1],dir:dir===-1?-1:1,tick:scene.tickCount});
+        if(this.combatMarks.length>8)this.combatMarks.shift();
+      }),
+      scene.signals?.on('boss_milestone_heal',amount=>{
+        if(!Number.isFinite(amount)||amount<=0)return;
+        this.vitalityMark={amount,tick:scene.tickCount};
+      }),
+      scene.player.on('respawned',()=>{this.combatMarks=[];this.vitalityMark=null;})
+    ];
+
     const r = this.r, d = scene.data, P = this.painted;
     const clockworks = !!d.depth; // region scenes share the painted environment
 
@@ -151,6 +168,7 @@ export class GameRenderer {
       + '<radialGradient id="enemy-aura-change"><stop offset="0" stop-color="#ffffff" stop-opacity="0.85"/><stop offset="0.5" stop-color="#fff1c8" stop-opacity="0.35"/><stop offset="1" stop-color="#fff1c8" stop-opacity="0"/></radialGradient>');
     ink(r.dynamic('actors', 'dummy', () => { if (!this.inView(scene.dummy.x)) return { display: false }; const q = dummyParts(scene.dummy.pose()); return { display: true, html: `<g>${q.base}</g><g transform="${q.bodyTransform}">${q.body}</g>${this.dummyLabel()}`, transform: `translate(${f(scene.dummy.x)},${f(scene.dummy.y)})` }; }));
     scene.enemies.forEach((h, i) => ink(r.dynamic('actors', 'enemy' + i, () => this.enemyFrame(h))));
+    if(scene.boss?.type==='motherweaver')r.dynamic('actors','weaver-brood',()=>({html:this.broodMarkup()}));
     for (const soul of scene.souls ?? []) ink(r.dynamic('actors', 'soul-' + soul.name, () => this.inView(soul.x) ? { display: true, html: `<g transform="scale(${soul.facing},1)">${soulParts(soul.pose()).body}</g>${this.prompt(soul)}`, transform: `translate(${f(soul.x)},${f(soul.y)})` } : { display: false }));
     // Valerian's organ is a set piece, drawn behind the boss and the rings of his forms
     if (scene.boss?.type === 'valerian') ink(r.dynamic('actors', 'boss-organ', () => { const b = scene.boss; return this.inView(b.organX, 520) ? { display: true, html: organMarkup(b.phase2 || b.state === 'tear', b._clock ?? 0), transform: `translate(${f(b.organX)},${f(b.daisTop)})` } : { display: false }; }));
@@ -197,6 +215,7 @@ export class GameRenderer {
     r.layer('veil', { screen: true, html: `<rect x="0" y="0" width="${vw}" height="${vh}" fill="url(#vignette)"/><rect x="0" y="0" width="${vw}" height="${vh}" fill="url(#grain)" opacity="0.6"/>` });
     r.layer('hud', { screen: true });
     r.dynamic('hud', 'hud-panels', () => ({ html: hudMarkup(scene, this.r.viewport, this.lang) }));
+    r.dynamic('hud','vitality-recovery',()=>({html:this.vitalityMarkup()}));
     if (clockworks) {
       r.dynamic('hud', 'title-card', () => ({ html: titleCardMarkup(scene, this.r.viewport, this.lang) }));
       r.dynamic('hud', 'region-overlay', () => scene.input.isPressed('map') ? { display: true, html: regionOverlayMarkup(scene, this.r.viewport, this.lang) } : { display: false });
@@ -334,14 +353,28 @@ export class GameRenderer {
     return { display: true, html, transform: `translate(${f(b.x)},${f(b.y)}) translate(0,${f(p.bob)}) rotate(${f(p.lean * p.face * 180 / Math.PI)}) scale(${p.face},${f(p.squash)})`, opacity: p.flash ? 0.55 : 1 };
   }
 
+  broodMarkup(){
+    const b=this.scene.boss;if(!b||!b.broodlings)return '';
+    let s='';
+    if(b.state==='brood_wind'&&b.broodTarget!==null){
+      const x=b.x+b.facing*34,y=b.y+24;
+      s+=`<g data-brood-throw-tell="true"><path d="M${f(x)},${f(y)} Q${f((x+b.broodTarget)/2)},${f(y-24)} ${f(b.broodTarget)},${f(b.floorTop-12)}" stroke="#ee8a93" stroke-dasharray="5 6" opacity=".68" fill="none"/><ellipse cx="${f(b.broodTarget)}" cy="${f(b.floorTop-3)}" rx="22" ry="6" fill="none" stroke="#f3a5a1" stroke-width="2"/><g transform="translate(${f(x)} ${f(y)})">${redBroodlingMarkup({state:'landing',facing:b.facing})}</g></g>`;
+    }
+    for(const m of b.broodlings){
+      if(m.health<=0)continue;
+      if(m.state==='flying')s+=`<ellipse data-brood-landing="true" cx="${f(m.target)}" cy="${f(b.floorTop-3)}" rx="22" ry="5" fill="#a62b46" fill-opacity=".22" stroke="#f3a5a1"/>`;
+      s+=`<g transform="translate(${f(m.x)} ${f(m.y)})">${redBroodlingMarkup({state:m.state,clock:m.age,facing:m.facing})}</g>`;
+    }
+    return s;
+  }
+
   motherWeaverFrame() {
     const b = this.scene.boss;
     if (!this.inView(b.x, 700) && !b.webs.length) return { display: false };
     const pose=b.pose(),seal=this.scene.arenaSeal;
     const reduced=this.reducedMotion;
     if(!reduced&&seal?.closed&&b.state==='intro'){
-      const t=Math.max(0,Math.min(1,(this.scene.tickCount-seal.closedTick)*this.scene.dt/1.04));
-      pose.gatePull=Math.sin(Math.PI*t);
+      pose.gatePull=weaverGateSequence((this.scene.tickCount-seal.closedTick)*this.scene.dt).pull;
     }
     const q = motherWeaverParts(pose);
     const webs = b.webs.map((w) => `<g transform="translate(${f(w.x - b.x)},${f(b.floorTop - b.y)})">${webMarkup(w.w, w.life)}</g>`).join('');
@@ -430,12 +463,35 @@ export class GameRenderer {
   }
 
 
+  // Renderer-local state never changes physics, particles or the scene checksum.
+  combatMarkup(){
+    const now=this.scene.tickCount;
+    this.combatMarks=this.combatMarks.filter(m=>now-m.tick<12);
+    return this.combatMarks.map(m=>{
+      const a=this.reducedMotion?.78:Math.max(0,1-(now-m.tick)/12);
+      const k=this.reducedMotion?1:1+(now-m.tick)/40;
+      const tr=`translate(${f(m.x)},${f(m.y)}) scale(${f(m.dir*k)},${f(k)})`;
+      if(m.mark==='hurt')return `<g data-combat-feedback="hurt" transform="${tr}" opacity="${f(a)}"><path d="M-11,-19l-6,11 5,7 M8,-13l7,4 -2,10" fill="none" stroke="#dc8b80" stroke-width="2" stroke-linecap="round"/></g>`;
+      if(m.mark==='broken')return `<g data-combat-feedback="broken" transform="${tr}" opacity="${f(a)}"><path d="M-7,-17Q8,-12 8,-1L2,2L9,8Q3,15 -7,17 M1,-9l-6,7 6,6" stroke="#e9b17e" fill="none" stroke-width="2.5"/></g>`;
+      const perfect=m.mark==='perfect',color=perfect?'#fff1bb':'#a9d8d4';
+      return `<g data-combat-feedback="${m.mark}" transform="${tr}" opacity="${f(a)}"><path d="M-5,-17Q16,-12 16,0Q16,12 -5,17" fill="none" stroke="${color}" stroke-width="${perfect?3:2.1}" stroke-linecap="round"/>${perfect?'<path d="M0,-20Q22,-15 22,0Q22,15 0,20 M18,0h9M23,-4v8" fill="none" stroke="#fff1bb" stroke-width="1.3"/>':''}</g>`;
+    }).join('');
+  }
+  vitalityMarkup(){
+    const m=this.vitalityMark;if(!m)return '';
+    const age=this.scene.tickCount-m.tick;if(age>=60){this.vitalityMark=null;return '';}
+    const a=this.reducedMotion?1:Math.min(1,(60-age)/12);
+    return `<g data-vitality-recovery="true" opacity="${f(a)}"><text x="36" y="80" fill="#e9f6c1" stroke="#151a20" stroke-width="2.5" paint-order="stroke" font-family="Georgia,serif" font-size="20">+${f(m.amount)} HP</text></g>`;
+  }
+  disposePresentation(){for(const off of this.presentationOffs??[])off?.();this.presentationOffs=[];this.combatMarks=[];this.vitalityMark=null;}
+
   effectsMarkup() {
     const e = this.scene.effects;
     let s = '';
     if (this.scene.boss?.shockwaves) for (const w of this.scene.boss.shockwaves) s += `<g transform="translate(${f(w.x)},${f(this.scene.boss.floorTop)})">${shockwaveMarkup(w.dir, w.life)}</g>`;
-    for (const q of this.scene.projectiles) s += `<g transform="translate(${f(q.x)},${f(q.y)})">${q.kind === 'chant' ? chantMarkup(q.vx, q.life) : q.kind === 'page' ? pageMarkup(q.vx, q.vy, q.life) : q.kind === 'shard' ? shardMarkup(q.vx, q.vy) : q.kind === 'gear' ? gearMarkup(q.life) : q.kind === 'wave' ? waveMarkup(q.vx, q.life, q.charged) : silkBallMarkup(q.vx, q.vy)}</g>`;
-    if (this.scene.boss?.spears) for (const sp of this.scene.boss.spears) s += `<g transform="translate(${f(sp.x)},${f(sp.base ?? this.scene.boss.floorTop)})">${spearMarkup(this.scene.boss.spearHeight(sp), sp.t < this.scene.boss.telegraph)}</g>`;
+    if(this.scene.player.chantCharging){const p=this.scene.player,point=chantHandPoint(p,this.scene.visual.pose());s+=`<g data-chant-held="true" transform="translate(${f(point.x)},${f(point.y)})">${chantEnergyMarkup(chantSpec(p.chantChargeFraction),0,true)}</g>`;}
+    for (const q of this.scene.projectiles) s += `<g transform="translate(${f(q.x)},${f(q.y)})${q.kind==='chant'&&!q.progressive&&q.vy?' rotate('+f(Math.atan2(q.vy,Math.abs(q.vx))*Math.sign(q.vx)*180/Math.PI)+')':''}">${q.kind === 'chant' ? (q.progressive?chantEnergyMarkup(q,Math.atan2(q.vy,q.vx)):chantMarkup(q.vx, q.life)) : q.kind === 'page' ? pageMarkup(q.vx, q.vy, q.life) : q.kind === 'shard' ? shardMarkup(q.vx, q.vy) : q.kind === 'gear' ? gearMarkup(q.life) : q.kind === 'wave' ? waveMarkup(q.vx, q.life, q.charged) : silkBallMarkup(q.vx, q.vy)}</g>`;
+    if (this.scene.boss?.spears) for (const sp of this.scene.boss.spears) s += `<g transform="translate(${f(sp.x)},${f(sp.base ?? this.scene.boss.floorTop)})">${spearMarkup(this.scene.boss.spearHeight(sp), sp.t < this.scene.boss.telegraph, true)}</g>`;
     for (const p of e.particles) {
       const remaining = Math.min(1, Math.max(0, p.life / p.total)), size = p.size * (0.5 + remaining * 0.5), a = f(remaining * 0.9);
       const col = p.color;
@@ -459,6 +515,7 @@ export class GameRenderer {
       } else s += `<circle cx="0" cy="0" r="${f(radius)}" fill="none" stroke="${ring.color}" stroke-opacity="${a}" stroke-width="1.4"/>`;
       s += '</g>';
     }
+    s += this.combatMarkup();
     return s;
   }
 

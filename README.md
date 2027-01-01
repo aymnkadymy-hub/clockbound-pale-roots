@@ -1,14 +1,14 @@
 # Clockbound: Pale Roots
 
-**Mobile edition · V2.9.2**
+**Mobile edition · V2.10.5**
 
 A gothic 2D metroidvania beneath the ruined kingdom of Zaria. A nameless Shard wakes on cold glass, carrying a broken blade. Follow the pale roots through a world consumed by black silk.
 
-The complete original browser adventure has nine regions, five bosses, the original story, artwork and procedural soundtrack. V2.9.2 adds faster slides, a longer Temporal Dash, two pre-boss checkpoints, full-health retries and Glass Hound tuning. No region, terrain or enemy has been added.
+The complete browser adventure retains nine original regions, five bosses, the story and artwork. V2.10.5 improves combat feedback, tunes Valerian and Mother Weaver, and adds progressive Crystal Chant charging. Mother Weaver has a dedicated procedural score and summons red spiders; the other original score tracks and authored regions remain.
 
 ## Play now
 
-**[Play now in your browser](https://aymnkadymy-hub.github.io/clockbound-pale-roots/web/?v=2.9.2)**
+**[Play now in your browser](https://aymnkadymy-hub.github.io/clockbound-pale-roots/web/?v=2.10.5)**
 
 To run the game locally, download or clone the repository, then start a static web server from its root:
 
@@ -37,6 +37,8 @@ Hold the phone in landscape. Fullscreen and landscape lock are requested when th
 | Map | Hold Map icon | Tab |
 | Pause / save | Pause icon | P or Esc |
 | Retry | Pause menu | R |
+| Temporal Dash (unlocked) | Dash icon | Shift |
+| Crystal Chant (unlocked) | Tap or hold Chant, then release | K |
 | Sound | Pause menu | M |
 
 New abilities unlock through the original story; their control icons appear as they become available. The title screen includes a control legend. Supported gamepads use the original mapping.
@@ -49,26 +51,29 @@ New abilities unlock through the original story; their control icons appear as t
 - Brief nonverbal NPC interaction sounds, a visible Arena sealed notice and feedback for original ability unlocks and completed boss encounters.
 - Shorter English instructions, clearer save feedback and browser lifecycle safeguards.
 
-The original region order, world maps, ordinary-enemy damage and procedural score remain in place. NPC and gate sounds are nonverbal effects, not recorded dialogue or new music.
+The original region order, world maps and ordinary authored enemy damage remain in place. NPC and gate sounds are nonverbal effects. Mother Weaver alone has a dedicated new procedural score; the existing regional scores are retained.
 
 ## Movement and combat
 
 - The Shard moves 15% faster horizontally and jumps through a faster arc with essentially the same clearance and horizontal range. Boss movement physics are unchanged.
-- Blade damage increases by 15% against bosses only. Blade damage to ordinary enemies, attack timing and boss attack damage remain unchanged.
+- Blade damage increases by 15% against bosses only, with a further 25% against Valerian alone. Blade damage to ordinary enemies, attack timing and original boss attack damage remain unchanged.
 - Ground Slide keeps the earlier leaning, compressed animation and is at least 15% faster than running during unobstructed active motion. Its duration, dodge timing and collision height are unchanged.
 - The Shard’s blade is 10% longer, and the physical reach extends by the same amount at the tip. Blade damage and attack timing are unchanged.
 - The unlocked Temporal Dash travels 27% farther at the same duration. Its cooldown, unlock, damage and other actions remain unchanged.
 - The two existing Glass Hounds in the Obsidian Metropolis have four HP instead of eight. A valid nonlethal sword hit can knock a Hound back, subject to a short recovery cooldown.
+- Guard distinguishes a held request from an actual active block. Dash displays actual cooldown and lock status. Successful blocks, guard breaks, player damage and boss milestone healing have distinct visual and audio feedback.
+- Crystal Chant casts on release: quick tap deals 1 damage with a 0.5-second cooldown; a 0.75-second hold deals 3 with a 2-second cooldown; a 1.5-second hold deals 5 with a 5-second cooldown. Intermediate values are continuous. The visible aura grows to 1.5 times the Shard’s nominal height; its core alone collides with enemies and walls. The button displays actual remaining cooldown.
 - The Bell-Knight and Valerian gates exclude known safe retreats. The Shattered Vessel closes the gap before ordinary melee instead of striking outside its reach.
 
 ## Checkpoints and boss arenas
 
 - Each clock offers two health restorations per life. Saving at full health uses no charge; an exhausted clock can still save progress. Death and Retry restore full current max HP and renew the current region’s clock healing budget, retaining the saved ordinary-enemy defeat state. Continue restores the saved HP and healing ledger. A non-death fall does not renew the budget, and death does not automatically save. Version 2 saves remain readable but lack the newer history.
 - All five bosses have a checkpoint before the arena seal. Two clocks were added on existing platforms before the Bell-Knight and Clockmaker; the Theatre, Garden and Mirror reuse their original clocks. No terrain, enemy, original clock or trigger was moved.
-- Boss arenas close when the living Shard enters. The gates open on defeat, death or retry. Original boss attacks and movement bounds remain; the Shattered Vessel has a pursuit correction.
+- Boss arenas close when the living Shard enters. The gates open on defeat, death or retry. Original arena boundaries remain. The Shattered Vessel has a pursuit correction and Mother Weaver has the encounter changes described below.
 - The Shard gains two HP at 75%, 50% and 25% remaining boss health, and on defeating the boss, once per milestone per attempt and capped at maximum HP.
-- Defeating an existing ordinary enemy inside an active sealed arena with the Shard’s sword or chant grants two HP, once per enemy per attempt. No ordinary enemies have been added.
+- Defeating an existing ordinary enemy inside an active sealed arena with the Shard’s sword or chant grants two HP, once per enemy per attempt. Mother Weaver’s temporary summoned spiders do not grant this healing reward.
 - Each of the five bosses has its own animated entrance seal and short procedural sound cue. The gate animation never adds an attack or cutscene input lock.
+- Mother Weaver visibly throws silk before the gate lattice completes. She moves faster, has a harmless low opening, and can throw red spider minions with a visible landing tell. At most two are alive and three throws occur per attempt. Her dedicated score, *Silk Lament*, plays during the fight and ends on defeat or retry. An earned Crystal Chant aimed toward her may receive a one-time upward trajectory correction, not homing.
 
 ## Project layout
 
@@ -96,9 +101,9 @@ Use Node.js 20 or later:
 npm test
 ```
 
-V2.9.2 passed **152 of 152 automated Node.js tests**. Controlled static reachability checks preserved all 70 baseline surfaces in the same V2.8.1 fixture across nine regions. Input tests verified access to all five pre-boss clocks, two healing uses, Retry, saved HP, re-entry, the longer Temporal Dash and Hound sword recoil. The strict Bell-Knight and earned-Rewind Vessel tests also passed. These are scoped automated checks, not a full hostile campaign or human playthrough.
+V2.10.5 passed **179 of 179 automated Node.js tests**. Controlled static reachability checks preserved all 70 baseline surfaces in the same V2.8.1 fixture across nine regions. Input tests verified access to all five pre-boss clocks, two healing uses, Retry, saved HP, re-entry, the longer Temporal Dash and Hound sword recoil. The strict Bell-Knight and earned-Rewind Vessel tests also passed, along with targeted Valerian, Weaver and charge timing, collision, cancellation and audio-lifecycle tests. A controlled Weaver input policy won 6 of 12 trials; this is not a full hostile campaign or human playthrough.
 
-All release files and the versioned runtime module URLs were checked at a simulated repository subpath. Settings and Pause show version 2.9.2. The versioned Play link helps load the current code without clearing browser saves. Earlier versions were published and tested on a Samsung Galaxy S24 Ultra. Actual V2.9.2 phone playthrough and audible-device verification remain pending.
+All release files and the versioned runtime module URLs were checked at a simulated repository subpath. Settings and Pause show version 2.10.5. The versioned Play link helps load the current code without clearing browser saves. Earlier versions were published and tested on a Samsung Galaxy S24 Ultra. Actual V2.10.5 phone playthrough and audible-device verification remain pending.
 
 The source entry is the supported distribution. Optional legacy and bundling tools under `web/tools/` are development utilities, not the live game; the Deno-dependent single-file build is not part of this release.
 
@@ -108,4 +113,4 @@ The source entry is the supported distribution. Optional legacy and bundling too
 - Independently distributed raster assets, SVG exports, and original narrative design notes: **CC BY-SA 4.0**. See [the asset license](licenses/CC-BY-SA-4.0.txt).
 - See [LICENSING.md](LICENSING.md) for scope and attribution.
 
-Based on the original *Clockbound: Pale Roots* project, including the Kawn2D engine and the original game contributors' work. The source distribution retains the original art and narrative; the mobile edition changes browser presentation and controls.
+Based on the original *Clockbound: Pale Roots* project, including the Kawn2D engine and the original game contributors' work. The source distribution retains the original art and narrative; the mobile edition adds browser presentation, controls and the documented gameplay changes.

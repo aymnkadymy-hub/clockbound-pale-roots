@@ -11,6 +11,14 @@ const THEMES={
 const f=n=>Math.round(n*100)/100;
 const ease=q=>q*q*(3-2*q);
 const clamp=q=>Math.max(0,Math.min(1,q));
+// Visual-only choreography, completed inside the existing 1.2s safe intro.
+// The same phase boundary owns the decorative gate and the latch cue.
+export const WEAVER_GATE_TIMING=Object.freeze({throwEnd:.35,closeEnd:.72});
+export function weaverGateSequence(age,reduced=false){
+  if(reduced||age>=WEAVER_GATE_TIMING.closeEnd)return {phase:'closed',reach:1,close:1,pull:0};
+  const shot=clamp(age/WEAVER_GATE_TIMING.throwEnd),close=clamp((age-WEAVER_GATE_TIMING.throwEnd)/(WEAVER_GATE_TIMING.closeEnd-WEAVER_GATE_TIMING.throwEnd));
+  return {phase:age<WEAVER_GATE_TIMING.throwEnd?'throw':'weave',reach:.12+.88*ease(shot),close:ease(close),pull:age<WEAVER_GATE_TIMING.throwEnd?Math.sin(Math.PI*(.15+.65*shot)):Math.sin(Math.PI*.8)*(1-ease(close))};
+}
 const clockHand=(rim,angle=0)=>`<circle r="10" fill="#101318" stroke="${rim}" stroke-width="1.5"/><path d="M0,-7V0L5,4" transform="rotate(${f(angle)})" stroke="${rim}" stroke-width="1.7" fill="none"/>`;
 function ornaments(theme,iron,rim,floor,q,side){
   const y=floor-72,done=ease(q);
@@ -36,28 +44,41 @@ export function arenaSealMarkup(seal,theme,tick,dt,{reduced=false}={}){
   }
   const age=Math.max(0,(tick-seal.closedTick)*dt),impactAge=seal.entryImpactTick>=0?(tick-seal.entryImpactTick)*dt:0;
   const q=reduced?1:clamp((theme==='crypts'?impactAge:age)/duration);
+  const weave=theme==='garden'?weaverGateSequence(age,reduced):null;
   const half=seal.width/2,top=seal.top,bottom=seal.bottom,floor=seal.boss.floorTop,id='gate-grid-'+motif;
   let out=`<defs><pattern id="${id}" patternUnits="userSpaceOnUse" x="-16" y="0" width="32" height="44"><rect x="0" width="32" height="44" fill="${iron}"/><g transform="translate(16 0)">${cfg.pattern}</g></pattern></defs>`;
-  if(theme==='garden'&&!reduced&&age<duration&&seal.boss.roofY!==undefined){
-    // High, hairline silk pulls from the existing roost toward the shutters;
-    // never a new hazard or a line across ground-combat telegraphs.
-    const b=seal.boss,y=b.roofY+23,reach=ease(q),pull=Math.sin(Math.PI*q);
+  if(weave&&weave.phase!=='closed'&&seal.boss.roofY!==undefined){
+    // The reaching legs visibly launch two silk strands before the lattice
+    // begins. A thin full-height boundary still truthfully marks the active
+    // collider from the first frame; the decorative lattice follows the silk.
+    const b=seal.boss,y=b.roofY+23;
     for(const x of [seal.left,seal.right]){
-      // Match the real rig's two reaching outer limbs during the original
-      // non-attacking intro. The tether remains overhead and decorative.
-      const side=Math.sign(x-b.x),startX=b.x+side*(98+24*pull),sy=b.y+30-48*pull;
-      out+=`<path data-gate-motion="silk-tether" d="M${f(startX)},${f(sy)} Q${f((startX+x)/2)},${f(y+24*(1-reach))} ${f(startX+(x-startX)*reach)},${f(y)}" stroke="${rim}" stroke-width="1.8" opacity=".72" fill="none"/>`;
+      const side=Math.sign(x-b.x),startX=b.x+side*(98+24*weave.pull),sy=b.y+30-48*weave.pull;
+      out+=`<path data-gate-motion="silk-tether" d="M${f(startX)},${f(sy)} Q${f((startX+x)/2)},${f(y+24*(1-weave.reach))} ${f(startX+(x-startX)*weave.reach)},${f(y)}" stroke="${rim}" stroke-width="2.4" opacity=".9" fill="none"/>`;
+    }
+    if(weave.phase==='weave'){
+      const cut=seal.boss.roofY+(floor+48-seal.boss.roofY)*weave.close;
+      out+=`<defs><clipPath id="weaver-gate-weave-clip"><rect x="${-half-12}" y="${top}" width="${seal.width+24}" height="${f(cut-top)}"/></clipPath></defs>`;
     }
   }
   for(const [i,x] of [seal.left,seal.right].entries()){
-    out+=`<g data-arena-seal="closed" data-gate-theme="${motif}" transform="translate(${f(x)} 0)">
+    out+=`<g data-arena-seal="closed" data-gate-theme="${motif}"${weave?` data-gate-phase="${weave.phase}"`:''} transform="translate(${f(x)} 0)">`;
+    if(weave&&weave.phase!=='closed'){
+      // Readable physical boundary: the exact collider-width faint band,
+      // two bright full-height strands, and a warning bar at floor contact.
+      out+=`<g data-gate-boundary="silk-warning"><rect x="${-half}" y="${top}" width="${seal.width}" height="${bottom-top}" fill="${rim}" fill-opacity=".12" stroke="${rim}" stroke-opacity=".75" stroke-width="1.5"/><path d="M${-half},${top}V${bottom} M${half},${top}V${bottom} M${-half},${floor-2}H${half}" stroke="${rim}" stroke-width="2" stroke-dasharray="9 5" fill="none"/></g>`;
+    }
+    if(!weave||weave.phase!=='throw'){
+      out+=`${weave?`<g data-gate-lattice="true"${weave.phase==='weave'?' clip-path="url(#weaver-gate-weave-clip)"':''}>`:''}
       <path data-gate-trim="decorative" d="M${-half-6},${top}V${bottom} M${half+6},${top}V${bottom}" stroke="${rim}" stroke-width="5" stroke-opacity=".8"/>
       <rect x="${-half}" y="${top}" width="${seal.width}" height="${bottom-top}" fill="${iron}" stroke="${rim}" stroke-width="1.5"/>
       <rect x="${-half}" y="${top}" width="${seal.width}" height="${bottom-top}" fill="url(#${id})" opacity=".85"/>
       <path d="M${-half+3},${top}V${bottom} M${half-3},${top}V${bottom}" stroke="${rim}" stroke-width="3" stroke-opacity=".8"/>
-      ${ornaments(theme,iron,rim,floor,q,i===0?-1:1)}
+      ${ornaments(theme,iron,rim,floor,weave?weave.close:q,i===0?-1:1)}
       <path d="M-14,${floor-2}H14" stroke="${rim}" stroke-width="3"/>
-    </g>`;
+      ${weave?'</g>':''}`;
+    }
+    out+='</g>';
   }
   return out;
 }

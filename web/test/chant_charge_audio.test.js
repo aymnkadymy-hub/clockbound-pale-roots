@@ -1,0 +1,20 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {AudioDirector} from '../audio/director.js';
+import {renderSound} from '../audio/synth.js';
+test('actual progressive charge texture rises, stays singular, and stops on release, pause, mute, death, detach and denied activation',()=>{
+ const a=new AudioDirector();let starts=0,stops=0;
+ const node=()=>({connect(){},disconnect(){},gain:{value:0},playbackRate:{value:0},start(){starts++},stop(){stops++}});
+ a.ctx={state:'running',createBufferSource:node,createGain:node};a.master=node();a._buffer=()=>({});
+ const p={health:5,chantCharging:true,chantChargeFraction:.25};a._scene={player:p};
+ a.update(0);assert.equal(starts,0);a.userActivated=true;a.update(0);
+ assert.equal(starts,1);const src=a._chantChargeAudio.src;
+ const rate=src.playbackRate.value,amp=a._chantChargeAudio.gain.gain.value;
+ p.chantChargeFraction=1;a.update(0);assert.equal(starts,1);assert.ok(src.playbackRate.value>rate);assert.ok(a._chantChargeAudio.gain.gain.value>amp);
+ p.chantCharging=false;a.update(0);assert.equal(stops,1);
+ p.chantCharging=true;a.update(0);a.update(0,false);assert.equal(stops,2);
+ a.update(0);a.toggle();assert.equal(stops,3);a.update(0);assert.equal(starts,3);
+ a.toggle();a.update(0);p.health=0;a.update(0);assert.equal(stops,4);
+ p.health=5;a.update(0);a.detach();assert.equal(stops,5);assert.equal(a._chantChargeAudio,null);
+ const pcm=renderSound('chant_charge');assert.ok(pcm.length>0&&pcm.every(Number.isFinite));assert.ok(Math.max(...pcm.map(Math.abs))<=.700001);
+});

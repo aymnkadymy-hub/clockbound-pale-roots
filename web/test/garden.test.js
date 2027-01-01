@@ -75,8 +75,8 @@ test('The Glass Garden', () => {
   settle(m, 2900, 574, -1);
   let low = false; for (let i = 0; i < 120 && !low; i++) { m.frames(1); low = b.lowered; }
   check(low && b.vulnerable, 'She descends on her thread and is open');
-  let bit = false; for (let i = 0; i < 60 && !bit; i++) { m.frames(1); bit = mp.health < 5; }
-  check(bit, 'And bites whoever stands under her');
+  const beforeLinger=mp.health;for(let i=0;i<60&&b.state==='linger';i++)m.frames(1);
+  check(mp.health===beforeLinger, 'Approaching her low landing/linger is intentionally safe from contact or automatic bite');
   check(b.receiveHit(1, [mp.x, mp.y]) === true && b.health === b.healthMax - 1, 'While she lingers low the blade lands');
   b.health = b.healthMax / 2 + 1; b.body.cy = b.lowY; const was = b.state; b.receiveHit(1, [mp.x, mp.y]); m.frames(1);
   // since 2026-10-15 her tear waits for the blow she is in (a bite, here) to land: nothing she begins is cut short

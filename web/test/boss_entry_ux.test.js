@@ -30,9 +30,9 @@ test('five distinct original entry gates render aligned closed barriers immediat
     const frame=()=>arenaSealMarkup(seal,s.data.theme,s.tickCount,s.dt);
     const first=frame(),colliders=seal.solids.map(z=>[z.cx,z.cy,z.hw,z.hh,z.enabled]);
     assert.equal((first.match(/data-arena-seal="closed"/g)||[]).length,2);
-    assert.ok(first.includes('data-gate-theme="'+theme+'"')&&first.includes('data-gate-motion="'+motion+'"'));
+    assert.ok(first.includes('data-gate-theme="'+theme+'"'));if(theme!=='silk')assert.ok(first.includes('data-gate-motion="'+motion+'"'));
     assert.match(first,/width="32"/);
-    if(theme==='silk')assert.match(first,/silk-tether/);
+    if(theme==='silk'){assert.match(first,/silk-tether/);assert.match(first,/data-gate-phase="throw"/);assert.doesNotMatch(first,/data-gate-lattice/);}
     if(theme==='bell'){
       assert.equal(seal.entryImpactTick,-1);
       for(let i=0;i<120&&seal.entryImpactTick<0;i++)s.frames(1);
@@ -60,7 +60,7 @@ test('five distinct nonmusical gate cues are deterministic, finite, bounded and 
  }
  assert.equal(hashes.size,5);
 });
-test('actual boss activation plays at most one themed short cue, Knight waits for first landing, mute and activation honored',()=>{
+test('actual boss activation plays one initial themed cue, Knight waits for first landing, mute and activation honored',()=>{
   mock.timers.enable({apis:['setTimeout']});const old=globalThis.AudioContext;globalThis.AudioContext=FakeContext;
   try{
     for(const [Ctor,,,name] of entries){
@@ -96,4 +96,46 @@ test('Weaver uses an actual reaching limb pose only in its original safe intro',
   const r=new GameRenderer(new MiniDocument(),s,{assetBase:'',lang:'en'});
   r.render();const before=r.toString();s.frames(25);r.render();
   assert.notEqual(r.toString(),before);assert.match(r.toString(),/data-gate-motion="silk-tether"/);
+});
+
+import {weaverGateSequence,WEAVER_GATE_TIMING} from '../render/arena_seal_art.js';
+test('Mother Weaver throws visible silk first, then weaves full lattice within original safe intro; collider never changes',()=>{
+ const s=new GardenScene();trigger(s);const seal=s.arenaSeal,b=s.boss,r=new GameRenderer(new MiniDocument(),s);
+ const initial=seal.solids.map(z=>[z.cx,z.cy,z.hw,z.hh,z.enabled]);
+ const frame=()=>arenaSealMarkup(seal,s.data.theme,s.tickCount,s.dt);
+ const first=frame();assert.match(first,/data-gate-phase="throw"/);assert.match(first,/data-gate-motion="silk-tether"/);
+ assert.equal((first.match(/data-gate-boundary="silk-warning"/g)||[]).length,2);assert.doesNotMatch(first,/data-gate-lattice/);
+ const firstLeg=r.motherWeaverFrame().html;assert.ok(weaverGateSequence((s.tickCount-seal.closedTick)*s.dt).pull>0);
+ while((s.tickCount-seal.closedTick)*s.dt<.18)s.frames(1);
+ assert.notEqual(r.motherWeaverFrame().html,firstLeg);
+ while((s.tickCount-seal.closedTick)*s.dt<WEAVER_GATE_TIMING.throwEnd)s.frames(1);
+ const weaving=frame();assert.match(weaving,/data-gate-phase="weave"/);assert.match(weaving,/silk-tether/);assert.match(weaving,/clip-path="url\(#weaver-gate-weave-clip\)"/);
+ assert.equal((weaving.match(/data-gate-boundary="silk-warning"/g)||[]).length,2);
+ while((s.tickCount-seal.closedTick)*s.dt<WEAVER_GATE_TIMING.closeEnd)s.frames(1);
+ const closed=frame();assert.equal((closed.match(/data-gate-lattice="true"/g)||[]).length,2);assert.match(closed,/data-gate-phase="closed"/);assert.doesNotMatch(closed,/silk-tether|weave-clip|silk-warning/);
+ assert.equal(b.state,'intro');assert.ok(b._stateRemaining>0);
+ assert.deepEqual(seal.solids.map(z=>[z.cx,z.cy,z.hw,z.hh,z.enabled]),initial);
+ const reduced=arenaSealMarkup(seal,'garden',seal.closedTick,s.dt,{reduced:true});
+ assert.match(reduced,/data-gate-phase="closed"/);assert.doesNotMatch(reduced,/silk-tether|silk-warning/);
+ // Full intro remains the original 1.2s; physical seal still closed when attacks commence.
+ while(b.state==='intro')s.frames(1);
+ assert.ok(Math.abs((s.tickCount-seal.closedTick)*s.dt-1.2)<.04);assert.equal(seal.closed,true);
+});
+test('Weaver initial rope cue and latch cue follow the same real seal timing exactly once; mute suppresses late playback',()=>{
+ mock.timers.enable({apis:['setTimeout']});const old=globalThis.AudioContext;globalThis.AudioContext=FakeContext;
+ try{
+  for(const muteLatch of [false,true]){
+   const a=new AudioDirector(),s=new GardenScene();a.attach(s);a.start();a.userActivated=true;
+   const calls=[],play=a.play.bind(a);a.play=(n,...args)=>{if(n.startsWith('gate_motherweaver'))calls.push([n,s.tickCount]);return play(n,...args);};
+   trigger(s);const seal=s.arenaSeal;assert.equal(calls.length,1);assert.equal(calls[0][0],'gate_motherweaver');assert.equal(calls[0][1],seal.closedTick);
+   while((s.tickCount-seal.closedTick)*s.dt<WEAVER_GATE_TIMING.closeEnd-.02){s.frames(1);a.update(s.camera.x);}
+   assert.equal(calls.length,1);
+   if(muteLatch)a.toggle();
+   while((s.tickCount-seal.closedTick)*s.dt<WEAVER_GATE_TIMING.closeEnd+.05){s.frames(1);a.update(s.camera.x);}
+   if(muteLatch){assert.equal(calls.length,1);a.toggle();}
+   else {assert.equal(calls.length,2);assert.equal(calls[1][0],'gate_motherweaver_latch');assert.ok((calls[1][1]-seal.closedTick)*s.dt>=WEAVER_GATE_TIMING.closeEnd);}
+   s.frames(20);a.update(s.camera.x);assert.equal(calls.length,muteLatch?1:2);
+   a.stop();
+  }
+ }finally{globalThis.AudioContext=old;mock.timers.reset();}
 });

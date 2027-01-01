@@ -12,11 +12,26 @@ const SCALES = {
   clockworks: { root: 123.47, mode: [0, 2, 3, 5, 7, 9, 10], pent: [0, 3, 5, 7, 10], bpm: 54, pad: 'sine', tick: true }, // B dorian with a clock tick
   library: { root: 164.81, mode: [0, 2, 3, 5, 7, 9, 10], pent: [0, 2, 5, 7, 9], bpm: 46, pad: 'triangle' },  // E dorian, slow, paper-quiet
   garden: { root: 174.61, mode: [0, 2, 4, 5, 7, 9, 11], pent: [0, 2, 4, 7, 9], bpm: 44, pad: 'triangle' },  // F major, glassy and still
+  // Original 'Silk Lament' only while the Mother Weaver arena is active.
+  motherweaver: { root:174.61,mode:[0,1,3,5,7,8,10],pent:[0,1,3,7,8],bpm:64,pad:'triangle',weaver:true },
   river: { root: 98.0, mode: [0, 2, 3, 5, 7, 8, 10], pent: [0, 3, 5, 7, 10], bpm: 42, pad: 'sine' },           // G minor, low and slow, under ice
   mirror: { root: 116.54, mode: [0, 1, 3, 5, 7, 8, 10], pent: [0, 3, 5, 7, 10], bpm: 50, pad: 'organ' },          // A# phrygian: the last room, low and uneasy
   main: { root: 146.83, mode: [0, 2, 3, 5, 7, 8, 10], pent: [0, 3, 5, 7, 10], bpm: 50, pad: 'sine' },
 };
-const PROGRESSION = [0, 5, 2, 6]; // i, VI, III, VII (scale degrees)
+const PROGRESSION = [0, 5, 2, 6];
+export const WEAVER_VOICINGS=Object.freeze([[-12,-5,3],[-12,-4,8],[-12,-7,5],[-12,-5,0]].map(Object.freeze));
+export const WEAVER_BPM=64,WEAVER_ROOT=174.61;
+// One deliberately irregular 5+3 phrase. Offbeats are independent of
+// simulation events and not attack cues; sparse, original glass tones.
+export function weaverBeatPlan(n){
+  const beat=n%8,bar=Math.floor(n/8)%4,offsets=[1,3,8,0],events=[];
+  if(beat===0||beat===5)events.push({kind:'pulse',offset:.04,gain:.065});
+  if(beat===1||beat===6)events.push({kind:'tick',offset:.68});
+  if(beat===2||beat===7)events.push({kind:'thread',offset:beat===2?.42:.24,semitones:beat===2?offsets[bar]:[8,5,3,1][bar],gain:.075,decay:.85});
+  if(beat===4&&bar%2===0)events.push({kind:'droplet',offset:.72,semitones:12+[3,1,8,5][bar],gain:.052,decay:1.65});
+  return events;
+}
+ // i, VI, III, VII (scale degrees)
 export const MOODS = Object.keys(SCALES);
 const LOOKAHEAD = 1.5, TOPUP_MS = 120;
 
@@ -36,7 +51,7 @@ export class Music {
     this.stop(1.2);
     this.mood = SCALES[name]; this.moodName = name; this._seed = seed; this._beat = 0; this._chord = 0;
     const ctx = this.ctx, t = ctx.currentTime;
-    const bus = ctx.createGain(); bus.gain.setValueAtTime(0, t); bus.gain.linearRampToValueAtTime(1, t + 3); bus.connect(this.out);
+    const bus = ctx.createGain(); bus.gain.setValueAtTime(0, t); bus.gain.linearRampToValueAtTime(1, t + (this.mood.weaver?1.7:3)); bus.connect(this.out);
     this._session = { bus, voices: [], padVoices: [] };
     this._pad(this._session, t);
     this._nextBeat = t + 0.2;
@@ -63,11 +78,11 @@ export class Music {
   /** Two detuned voices per chord tone, low-passed with a slow filter sweep, swelling in. */
   _pad(session, now) {
     const ctx = this.ctx;
-    const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 420; lp.Q.value = 0.6; lp.connect(session.bus);
-    const lfo = ctx.createOscillator(); lfo.frequency.value = 0.07; const lfoGain = ctx.createGain(); lfoGain.gain.value = 140; lfo.connect(lfoGain); lfoGain.connect(lp.frequency); lfo.start();
+    const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = this.mood.weaver?380:420; lp.Q.value = 0.6; lp.connect(session.bus);
+    const lfo = ctx.createOscillator(); lfo.frequency.value = this.mood.weaver?.055:0.07; const lfoGain = ctx.createGain(); lfoGain.gain.value = this.mood.weaver?90:140; lfo.connect(lfoGain); lfoGain.connect(lp.frequency); lfo.start();
     session.voices.push(lfo);
     for (let i = 0; i < 3; i++) {
-      for (const detune of [-6, 6]) {
+      for (const detune of (this.mood.weaver?[-8,8]:[-6,6])) {
         const o = ctx.createOscillator(); o.type = this.mood.pad === 'organ' ? 'sawtooth' : this.mood.pad; o.detune.value = detune;
         const g = ctx.createGain(); g.gain.value = 0; o.connect(g); g.connect(lp); o.start();
         session.padVoices.push({ o, g, tone: i }); session.voices.push(o);
@@ -78,8 +93,9 @@ export class Music {
   _voiceChord(session, at, swell) {
     const degree = PROGRESSION[this._chord % PROGRESSION.length];
     for (const { o, g, tone } of session.padVoices) {
-      o.frequency.setTargetAtTime(this._freq(degree + [0, 2, 4][tone], tone === 0 ? -1 : 0), at, 0.5);
-      g.gain.cancelScheduledValues(at); g.gain.setTargetAtTime(0.045 * (tone === 0 ? 1.2 : 0.8) * (this.mood.pad === 'organ' ? 0.5 : 1), at, swell);
+      const hz=this.mood.weaver?this.mood.root*Math.pow(2,WEAVER_VOICINGS[this._chord%4][tone]/12):this._freq(degree + [0, 2, 4][tone], tone === 0 ? -1 : 0);
+      o.frequency.setTargetAtTime(hz, at, 0.5);
+      g.gain.cancelScheduledValues(at); g.gain.setTargetAtTime((this.mood.weaver?.033:0.045) * (tone === 0 ? 1.2 : 0.8) * (this.mood.pad === 'organ' ? 0.5 : 1), at, swell);
     }
   }
 
@@ -100,13 +116,24 @@ export class Music {
     // a soft wooden tick, well under the pad, every other beat
     const ctx = this.ctx, o = ctx.createOscillator(); o.type = 'triangle'; o.frequency.value = 900; const g = ctx.createGain(); g.gain.setValueAtTime(0.012, at); g.gain.exponentialRampToValueAtTime(0.0004, at + 0.04); const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 1200; o.connect(lp); lp.connect(g); g.connect(bus); o.start(at); o.stop(at + 0.06);
   }
-  _pulse(bus, at) {
-    const ctx = this.ctx, o = ctx.createOscillator(); o.type = 'sine'; o.frequency.value = this.mood.root / 2; const g = ctx.createGain(); g.gain.setValueAtTime(0.0001, at); g.gain.linearRampToValueAtTime(0.12 * this.intensity, at + 0.05); g.gain.exponentialRampToValueAtTime(0.0005, at + 0.6); o.connect(g); g.connect(bus); o.start(at); o.stop(at + 0.7);
+  _pulse(bus, at, gain = 0.12 * this.intensity) {
+    const ctx = this.ctx, o = ctx.createOscillator(); o.type = 'sine'; o.frequency.value = this.mood.root / 2; const g = ctx.createGain(); g.gain.setValueAtTime(0.0001, at); g.gain.linearRampToValueAtTime(gain, at + 0.05); g.gain.exponentialRampToValueAtTime(0.0005, at + 0.6); o.connect(g); g.connect(bus); o.start(at); o.stop(at + 0.7);
     this.scheduled.pulses++;
   }
 
   /** Everything that happens on one beat, scheduled at audio time `at`. */
+  _weaverBeatEvents(session,at,beat){
+    if(this._beat%8===0&&this._beat>0){this._chord++;this._voiceChord(session,at,2.2);}
+    for(const ev of weaverBeatPlan(this._beat)){
+      const when=at+ev.offset*beat;
+      if(ev.kind==='pulse')this._pulse(session.bus,when,ev.gain);
+      else if(ev.kind==='tick')this._tick(session.bus,when);
+      else this._note(session.bus,this.mood.root*2*Math.pow(2,ev.semitones/12),when,ev.gain,ev.decay);
+    }
+    this._beat++;this.scheduled.beats++;
+  }
   _beatEvents(session, at, beat) {
+    if(this.mood.weaver){this._weaverBeatEvents(session,at,beat);return;}
     const bus = session.bus;
     if (this._beat % 8 === 0 && this._beat > 0) { this._chord++; this._voiceChord(session, at, 2.2); }
     // sparse melody: a note on some beats, mostly rests; more often in a fight

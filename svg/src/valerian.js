@@ -155,8 +155,8 @@ export function valerianParts(p = {}) {
 }
 
 /** A silk spear rising from the stage: telegraph bulge, then the full spear. */
-export function spearMarkup(height, telegraphing) {
-  if (telegraphing) return `<ellipse cx="0" cy="0" rx="18" ry="4" fill="${SILK}"/><ellipse cx="0" cy="-2" rx="10" ry="3" fill="${SILK_RED}" fill-opacity="0.6"/>`;
+export function spearMarkup(height, telegraphing, dangerFootprint=false) {
+  if (telegraphing) return (dangerFootprint?'<g data-spear-danger="true"><rect x="-40" y="-7" width="80" height="7" rx="2" fill="#d88470" fill-opacity=".23" stroke="#e6a27c" stroke-width="1.2"/><path d="M-40,-10v10M40,-10v10" stroke="#ffe0b0" stroke-width="1.6"/></g>':'') + `<ellipse cx="0" cy="0" rx="18" ry="4" fill="${SILK}"/><ellipse cx="0" cy="-2" rx="10" ry="3" fill="${SILK_RED}" fill-opacity="0.6"/>`;
   const h = Math.max(0, height);
   return path(`M-9,0 C-6,${f(-h * 0.3)} -3,${f(-h * 0.7)} 0,${f(-h)} C3,${f(-h * 0.7)} 6,${f(-h * 0.3)} 9,0 Z`, SILK) + path(`M-4,0 C-2,${f(-h * 0.4)} -1,${f(-h * 0.8)} 0,${f(-h * 0.9)} C1,${f(-h * 0.8)} 2,${f(-h * 0.4)} 4,0 Z`, '#2a2030') + stroke(`M0,${f(-h * 0.3)} L0,${f(-h * 0.95)}`, SILK_RED, 1);
 }

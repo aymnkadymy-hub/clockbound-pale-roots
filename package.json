@@ -2,7 +2,7 @@
   "name": "clockbound-pale-roots",
   "private": true,
   "type": "module",
-  "version": "2.9.2",
+  "version": "2.10.5",
   "scripts": {
     "test": "node --test engine/test/*.test.js web/test/*.test.js",
     "svg": "node svg/src/export_cast.js && node svg/src/export_props.js"

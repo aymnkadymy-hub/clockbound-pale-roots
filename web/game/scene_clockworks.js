@@ -55,7 +55,18 @@ export class RegionScene extends Scene {
       // the Vessel's chant is a dark wave that hurts the Shard (the Shard's blade cuts it, its own chant cancels it)
       if (b.type === 'vessel') b.on('chant', (at, dir, charged = 0) => this.projectiles.push({ kind: 'wave', x: at[0], y: at[1], vx: dir * 400, vy: 0, gravity: 0, life: 1.4 + 0.4 * charged, radius: 14 + 8 * charged, damage: 1 + charged, charged, owner: b }));
       if (b.type === 'vessel') b.journeyHabits = () => this.stats.habits ?? {}; // what it learns of the Shard (habits.js)
-      if (b.type === 'motherweaver') b.spawnProjectile = (q) => this.projectiles.push(q);
+      if (b.type === 'motherweaver') {
+        b.spawnProjectile = q=>this.projectiles.push(q);
+        const damagingSilk=()=>this.projectiles.some(q=>q.owner===b&&q.life>0&&q.damage>0);
+        b.canThrowBrood=()=>this.arenaSeal?.closed&&!damagingSilk();
+        b.canBroodBite=baby=>{
+          const f=b.form;
+          if(!this.arenaSeal?.closed||b.attacking||damagingSilk()||b.health<=0||f?.flare>0||f?.pulse>0||f?.burst>0||f?.transforming>0||f?.pending>0||b._phaseDue)return false;
+          if(b.broodlings.some(other=>other!==baby&&other.state==='wind'))return false;
+          return ['recover','rest','linger','brood_recover'].includes(b.state)&&b._stateRemaining/Math.max(1,f?.haste??1)> (baby.state==='wind'?0.09:.45);
+        };
+        this.player.on('died',()=>b.clearBrood());this.player.on('respawned',()=>b.clearBrood());
+      }
       if (b.type === 'clockmaker') { b.spawnProjectile = (q) => this.projectiles.push(q); b.timeStopped = () => this.timeStop > 0; b.on('timestop', (seconds) => { this.timeStop = seconds; this.events.emit('timestop', seconds); }); }
       b.type ??= 'bellknight';
       b.findPlayer = () => this.player;
@@ -67,7 +78,7 @@ export class RegionScene extends Scene {
         return receive(damage, source, kind);
       };
       this.boss = b; this.arenaSeal=!data.parity?new ArenaSeal(this):null;this.bossMilestones=!data.parity?new BossMilestones(this,b):null; this.steppers.push(b); this.addToGroup(b, 'attack_targets'); this.addToGroup(b, 'enemies'); this.addToGroup(b, 'boss');
-      b.on('effect', (kind, at, dir) => { this.effects.burst(at, kind, dir); this.events.emit('effect', kind, at, dir); });
+      b.on('effect', (kind, at, dir, extra) => { this.effects.burst(at, kind, dir); this.events.emit('effect', kind, at, dir, extra); });
       b.on('landed', (shake) => { if(b.type==='bellknight'&&b.state==='stunned')this.arenaSeal?.noteEntryImpact(); if (this.player.cameraShakeEnabled) this.player._cameraShake = Math.max(this.player._cameraShake, shake); });
       b.on('triggered', () => { this.arenaSeal?.tryClose();this.bossMilestones?.arm();this.hud.focusOn(b); this.hud.showMessage(this.messages.bossIntro ?? 'crypt.msg.boss_intro', 6); });
       b.on('damaged',()=>this.bossMilestones?.damaged());

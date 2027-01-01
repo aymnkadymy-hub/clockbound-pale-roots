@@ -10,6 +10,7 @@
 import { Body, LAYER } from '../../engine/core/physics.js';
 import { Emitter } from '../../engine/core/events.js';
 import { clamp, moveToward, lerp, smoothstep, overlaps } from '../../engine/core/geom.js';
+import {CHANT_MAX_HOLD,chantFraction,chantSpec} from './chant_charge.js';
 
 /** Swing variants: 0/1 the alternating light swings, 2 rising cut, 3 finisher, 4 dash thrust, 5 down-thrust, 6 sliding sweep, 7 guard break (S+J). */
 export const SWING = { LIGHT_A: 0, LIGHT_B: 1, RISING: 2, FINISHER: 3, THRUST: 4, POGO: 5, SLIDE: 6, BREAK: 7 };
@@ -54,6 +55,7 @@ export class Player extends Emitter {
     this.input = null; // ActionInput, set by the scene
     this.abilities = { dash: true, chant: false, glide: false }; // ability gates (the Bell-Knight grants the dash, Valerian the chant, the Mother Weaver the silk glide)
     this.chantCooldown = 1.2; this.chantCooldownRemaining = 0;
+    this.progressiveChant=false; this._chantActive=false; this._chantSeconds=0;
     this.walkSpeed = 110;          // holding `walk` keeps steps silent (Glass Hounds hear running)
     this.silkRemaining = 0;        // Weaver silk: half speed and no dash while > 0
     // feel mechanics (null = the exact Godot behaviour)
@@ -102,6 +104,7 @@ export class Player extends Emitter {
     this._hurtRemaining = Math.max(0, this._hurtRemaining - dt);
     this.silkRemaining = Math.max(0, this.silkRemaining - dt);
     this.chantCooldownRemaining = Math.max(0, this.chantCooldownRemaining - dt);
+    if(this.chantCooldownRemaining<1e-9)this.chantCooldownRemaining=0;
     this._wallLock = Math.max(0, this._wallLock - dt); this._comboBuffer = Math.max(0, this._comboBuffer - dt); this._slideStepRemaining = Math.max(0, this._slideStepRemaining - dt);
     this._slideCooldown = Math.max(0, this._slideCooldown - dt); this._dodgeRemaining = Math.max(0, this._dodgeRemaining - dt); this._guardStun = Math.max(0, this._guardStun - dt); this._guardBroken = Math.max(0, this._guardBroken - dt);
     this._previousAttackElapsed = this.attackElapsed;
@@ -128,12 +131,14 @@ export class Player extends Emitter {
     if (b.onFloor) { this._coyoteRemaining = this.coyoteDuration; this._dashJump = false; this._airJumps = this.airJumps; }
     else { this._coyoteRemaining = Math.max(this._coyoteRemaining - dt, 0); b.vy = Math.min(b.vy + this.gravity * dt, this.maximumFallSpeed); }
     if (this.health <= 0) {
+      if(this.progressiveChant)this.cancelChantCharge();
       b.vx = moveToward(b.vx, 0, this.braking * dt);
       b.moveAndSlide(this.world, dt);
       this.animationState = 'dead';
       return;
     }
     if (this._hurtRemaining > 0) {
+      if(this.progressiveChant)this.cancelChantCharge();
       b.moveAndSlide(this.world, dt);
       this.animationState = 'hurt';
       return;
@@ -203,7 +208,18 @@ export class Player extends Emitter {
     if (this._gliding) { b.vy = Math.min(b.vy, this.glideFall); this._glideStrand -= dt; if (this._glideStrand <= 0) { this._glideStrand = 0.18; this.emit('effect', 'glide', [b.cx - this.facing * 8, b.cy - 20], this.facing); } }
     if (input.justPressed('attack')) this.tryAttack();
     if (input.justPressed('temporal_dash')) this.tryDash();
-    if (feel?.chargedChant) {
+    if(this.progressiveChant){
+      if(!this.abilities.chant)this.cancelChantCharge();
+      if(input.justPressed('chant')){
+        this.cancelChantCharge();
+        if(this.abilities.chant&&this.chantCooldownRemaining<=0&&this.health>0&&this._hurtRemaining<=0)this._chantActive=true;
+      }
+      if(this._chantActive){
+        if(input.isPressed('chant'))this._chantSeconds=Math.min(CHANT_MAX_HOLD,this._chantSeconds+dt);
+        else if(input.justReleased('chant')){const fraction=chantFraction(this._chantSeconds);this.cancelChantCharge();this.tryChant(fraction);}
+        else this.cancelChantCharge();
+      }
+    } else if (feel?.chargedChant) {
       if (input.justPressed('chant') && this.abilities.chant) this._chantHeld = 0.0001;
       else if (this._chantHeld > 0 && input.isPressed('chant')) this._chantHeld += dt;
       if (this._chantHeld > 0 && !input.isPressed('chant')) { const charge = this._chantHeld - 0.0001 >= this.chantChargeTime ? 1 : 0; this._chantHeld = 0; this.tryChant(charge); }
@@ -457,7 +473,8 @@ export class Player extends Emitter {
       // Owner request: only the actual boss-target blade hit gains 15%.
       // Ordinary enemies, chant projectiles, boss-owned attacks and all
       // timing remain exactly on the original damage path.
-      const damage = (this.swingDamage + this.empowered) * this.damageScale * (owner.groups.has('boss')?(this.bossBladeScale??1):1);
+      const bossScale=owner.groups.has('boss')?(this.bossBladeScale??1)*(owner.type==='valerian'?(this.valerianBladeScale??1):1):1;
+      const damage = (this.swingDamage + this.empowered) * this.damageScale * bossScale;
       const before=owner.health;
       const accepted = owner.receiveHit(damage, [this.body.cx, this.body.cy], this.swingVariant === SWING.FINISHER ? 'finisher' : this.swingVariant === SWING.POGO ? 'pogo' : this.swingVariant === SWING.BREAK ? 'guardbreak' : this.swingVariant === SWING.SLIDE ? 'slide' : undefined);
       if (accepted !== false) {
@@ -533,12 +550,17 @@ export class Player extends Emitter {
 
   isWalking() { return !!this.input && this.input.isPressed('walk'); }
 
-  /** Crystal Chant: a sound wave that breaks glass and hurts at range (granted by Valerian). `charged` = held half a second: wider, longer, harder. */
+  /** The story player's release uses a normalized progressive charge; enemy/parity retain the old binary behavior. */
+  get chantCharging(){return this.progressiveChant&&this._chantActive;}
+  get chantChargeFraction(){return this.chantCharging?chantFraction(this._chantSeconds):0;}
+  cancelChantCharge(){this._chantActive=false;this._chantSeconds=0;this._chantHeld=0;}
+  get chantCountdown(){const remain=Math.max(0,this.chantCooldownRemaining-1e-9);return remain<=0?'':remain<1?(Math.ceil(remain*10)/10).toFixed(1):String(Math.ceil(remain));}
   tryChant(charged = 0) {
     if (!this.abilities.chant || this.chantCooldownRemaining > 0 || this.health <= 0 || this._hurtRemaining > 0) return false;
-    this.chantCooldownRemaining = this.chantCooldown;
-    this.chantCharge = charged ? 1 : 0;
-    this.emit('chant', [this.body.cx + this.facing * 18, this.body.cy - 8], this.facing, this.chantCharge);
+    const spec=this.progressiveChant?chantSpec(charged):null;
+    this.chantCooldownRemaining = spec?.cooldown??this.chantCooldown;
+    this.chantCharge = spec?.fraction??(charged?1:0);
+    this.emit('chant', [this.body.cx + this.facing * 18, this.body.cy - 8], this.facing, this.chantCharge,spec);
     this.emit('effect', 'chant', [this.body.cx + this.facing * 18, this.body.cy - 8], this.facing);
     return true;
   }
@@ -563,7 +585,7 @@ export class Player extends Emitter {
     this.dashTimeRemaining = 0; this._dashTrailDistance = 0; this._dashJump = false;
     this.attackTimeRemaining = 0; this._attackVisualRemaining = 0; this.attackPhase = 'idle';
     this.attackElapsed = 0; this._previousAttackElapsed = 0; this._jumpBufferRemaining = 0; this._coyoteRemaining = 0;
-    this.comboIndex = 0; this._comboQueued = false; this._chantHeld = 0; this._wallLock = 0; this._wallSliding = false; this.empowered = 0;
+    this.comboIndex = 0; this._comboQueued = false; this.cancelChantCharge(); this._wallLock = 0; this._wallSliding = false; this.empowered = 0;
     if (this._slideRemaining > 0 || this.isLow) { this._slideRemaining = 0; this._tryStand(); }
     const away = this.body.cx >= source[0] ? 1 : -1;
     this.body.vx = away * 170; this.body.vy = -120;
@@ -604,7 +626,7 @@ export class Player extends Emitter {
     this._attackVisualRemaining = 0; this.attackPhase = 'idle'; this.attackElapsed = 0; this._previousAttackElapsed = 0;
     this.attackVisualProgress = 1; this.animationState = 'idle';
     this.comboIndex = 0; this._comboQueued = false; this._comboBuffer = 0; this.swingVariant = SWING.LIGHT_A; this.swingDamage = 1; this.empowered = 0;
-    this._wallLock = 0; this._wallSliding = false; this._dashJump = false; this._chantHeld = 0; this.chantCharge = 0;
+    this._wallLock = 0; this._wallSliding = false; this._dashJump = false; this.cancelChantCharge(); this.chantCharge = 0;
     this._slideRemaining = 0; this._slideCooldown = 0; this._dodgeRemaining = 0; this._guardHeld = 0; this._guardStun = 0; this._guardBroken = 0; this._backstep = false; this._crouched = false; this._gliding = false; if (this.isLow) this._setHeight(this.standHeight);
     this._cameraShake = 0; this.camera.offsetX = 0; this.camera.offsetY = 0; this.camera.resetRequested = true;
     this.emit('health_changed', this.health, this.healthMax);

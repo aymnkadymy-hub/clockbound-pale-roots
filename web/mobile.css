@@ -145,3 +145,36 @@ html.touch .touch-right{
 }
 /* Gameplay near-miss pointer starts on the SVG as well as the controls. */
 html.touch #stage{touch-action:none}
+
+/* Read-only receiver feedback: a held finger is not always a raised shield.
+   Nothing here changes target geometry, pointer ownership or action bindings. */
+.touch-button[data-action=guard][data-combat-state=queued]{
+  background:#18212cbc;color:#e9c68b;border:2px dashed #e9c68b;text-shadow:none
+}
+.touch-button[data-action=guard][data-combat-state=active]{
+  background:#35555aeb;color:#fff5d4;border:2px solid #a1e3db;text-shadow:none
+}
+.touch-button[data-action=dash][data-combat-state=cooldown],
+.touch-button[data-action=dash][data-combat-state=silked],
+.touch-button[data-action=dash][data-combat-state=busy]{
+  background:#17222fbe;color:#b7bec1;border:1px dashed #889ba5;text-shadow:none
+}
+.touch-button[data-action=dash][data-combat-state=cooldown]{position:relative}
+.touch-button[data-action=dash][data-combat-state=cooldown]::after{
+  content:"";position:absolute;inset:auto 24% 9%;height:3px;border-radius:3px;
+  background:linear-gradient(to right,#e9c68b var(--dash-charge,0%),#46505e var(--dash-charge,0%));
+  pointer-events:none
+}
+.touch-button[data-action=dash][data-combat-state=silked]{border-color:#ca9ac8;color:#d8b6d7}
+
+.touch-button.held[data-action=guard][data-combat-state=queued]{box-shadow:inset 0 0 0 1px #e9c68b}
+
+/* Chant feedback reads the real simulation cooldown; it never disables or
+   changes the action target. Sub-second countdowns show tenths. */
+.touch-button[data-action=chant]{position:relative}
+.touch-button[data-action=chant][data-combat-state=cooldown]{border:1px dashed #92adb6;color:#8199a7;background:#13212acc}
+.touch-button[data-action=chant][data-combat-state=cooldown] .touch-icon{opacity:.36}
+.chant-countdown{position:absolute;inset:0;display:grid;place-items:center;color:#f5f3de;font:bold clamp(17px,3.4vmin,24px)/1 system-ui,sans-serif;text-shadow:0 1px 4px #081017;pointer-events:none}
+.chant-countdown[hidden]{display:none}
+.touch-button[data-action=chant][data-combat-state=charging]{border-color:#d4f1ff;box-shadow:0 0 9px #87cbe8a8}
+.touch-button[data-action=chant][data-combat-state=charging]::after{content:"";position:absolute;inset:auto 20% 8%;height:3px;pointer-events:none;background:linear-gradient(to right,#d8f5ff var(--chant-charge,0%),#40505d var(--chant-charge,0%));border-radius:3px}

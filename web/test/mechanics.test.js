@@ -133,7 +133,7 @@ test('Feel mechanics', () => {
   const w = quiet(new TheatreScene()); const wp = w.player; wp.abilities.chant = true;
   settle(w, 800, 674, 1); w.input.press('chant'); w.frames(35); w.input.release('chant'); w.frames(1);
   const wave = w.projectiles.find((q) => q.kind === 'chant');
-  check(!!wave && wave.charged === 1 && wave.damage === 2 && wave.radius === 24 && wave.life > 1.9, 'Holding K releases a charged wave');
+  check(!!wave && wave.charged > 0 && wave.charged < 0.5 && wave.damage > 1 && wave.damage < 3 && wave.radius > 16 && wave.radius < 20, 'Holding K releases a progressively charged wave');
   wp.chantCooldownRemaining = 0; w.frames(2); tap(w, 'chant'); w.frames(1);
   const quick = w.projectiles.filter((q) => q.kind === 'chant').at(-1);
   check(quick && quick.charged === 0 && quick.damage === 1, 'A tap gives the plain wave');

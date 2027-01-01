@@ -84,6 +84,9 @@ export function installLadder(scene, b) {
   const inTransition = () => TRANSITION.has(b.state) || TRANSITION.has(b.mode);
   const inTell = () => /_wind(up)?$/.test(b.state ?? '') || b.tell > 0;
   const calm = () => b.type === 'vessel' ? b.mode === 'fight' && !b._plan && b.isOnFloor?.() !== false : cfg.calm.includes(b.state);
+  // A new Weaver low pause/throw recovery is a safe ladder transition,
+  // but not a new eligibility window for a simultaneous volley.
+  const settlesForChange=()=>calm()||(b.type==='motherweaver'&&['linger','brood_recover'].includes(b.state));
   const busy = () => QUIET.has(b.state) || QUIET.has(b.mode) || !b.active || b.health <= 0;
   /** Nothing hurts it while it changes, from the blow that crosses a line until it stands in its new form. */
   const midAttack = () => !!b.attacking;
@@ -144,7 +147,7 @@ export function installLadder(scene, b) {
     if (f.pending > 0) {
       // the ladder's change: when it rests between blows, or once PENDING_MAX has passed and its blow has landed
       f.pending = Math.max(1e-3, f.pending - dt); f.waited += dt;
-      if (((calm() || f.waited >= PENDING_MAX) && !midAttack()) || f.waited >= PENDING_HARD) { begin(); return; }
+      if (((settlesForChange() || f.waited >= PENDING_MAX) && !midAttack()) || f.waited >= PENDING_HARD) { begin(); return; }
     }
     if (f.n >= 3 && !(f.pending > 0) && !b._phaseDue && !own && !busy()) {
       if (f.pulse > 0) { f.pulse -= dt; if (f.pulse <= 0) { f.pulse = 0; volley(true); } }

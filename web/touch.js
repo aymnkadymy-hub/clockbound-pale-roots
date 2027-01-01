@@ -48,18 +48,18 @@ export function installTouchControls({ setSource, releaseSource, pause, advance,
     const held = [...active.values()].some(v => v === b);
     b.classList.toggle('held', held); b.setAttribute('aria-pressed', String(held));
   }
-  function drop(id) {
+  function drop(id,cancelled=false) {
     const b = active.get(id);
     if (!b) return;
-    active.delete(id); releaseSource(id); sync(b);
+    active.delete(id); releaseSource(id,cancelled); sync(b);
   }
-  const clear = () => { for (const id of [...active.keys()]) drop(id); };
+  const clear = () => { for (const id of [...active.keys()]) drop(id,true); };
   function actionButton(parent, key, label, symbol, actions, primary = false) {
     const b = document.createElement('button'); b.type='button'; b.className = 'touch-button' + (primary ? ' touch-primary' : '');
     b.setAttribute('aria-label',label); b.setAttribute('aria-pressed','false'); b.dataset.action=key;
     const icon = document.createElement('span'); icon.className='touch-icon'; icon.setAttribute('aria-hidden','true'); if(key.startsWith('npc-'))icon.textContent='E';else icon.appendChild(controlIcon(document,key,symbol));
     const word = document.createElement('span'); word.textContent=label; word.className='touch-label'; b.append(icon,word);
-    const hold = (id) => { if(root.hidden||b.hidden||b.disabled)return false;if (active.has(id)) drop(id); active.set(id,b); setSource(id,actions); sync(b);return true; };
+    const hold = (id) => { if(root.hidden||b.hidden||b.disabled)return false;if (active.has(id)) drop(id,true); active.set(id,b); setSource(id,actions); sync(b);return true; };
     const pressPointer=e=>{
       if(e.button!==0&&e.pointerType!=='touch')return false;
       if(!hold('touch:'+e.pointerId))return false;e.preventDefault();
@@ -70,10 +70,10 @@ export function installTouchControls({ setSource, releaseSource, pause, advance,
     // Only holdable actions on the thumb clusters are forgiving. The
     // one-shot Continue/Pause buttons and floating NPC target require direct hits.
     if(parent===left||parent===right)nearPressers.set(b,pressPointer);
-    for (const event of ['pointerup','pointercancel','lostpointercapture']) b.addEventListener(event,e => drop('touch:' + e.pointerId));
+    for (const event of ['pointerup','pointercancel','lostpointercapture']) b.addEventListener(event,e => drop('touch:' + e.pointerId,event!=='pointerup'));
     b.addEventListener('keydown',e => { if (e.code==='Space'||e.code==='Enter') {e.preventDefault(); if(!e.repeat)hold('touchkey:'+key);} });
     b.addEventListener('keyup',e => { if(e.code==='Space'||e.code==='Enter'){e.preventDefault();drop('touchkey:'+key);} });
-    b.addEventListener('blur',()=>drop('touchkey:'+key));
+    b.addEventListener('blur',()=>drop('touchkey:'+key,true));
     parent.append(b); buttons.set(key,b); return b;
   }
   function option(parent, label, symbol, callback, key=label.toLowerCase()) {
@@ -84,9 +84,10 @@ export function installTouchControls({ setSource, releaseSource, pause, advance,
   actionButton(left,'left','Left','◀',['move_left'],true);
   actionButton(left,'right','Right','▶',['move_right'],true);
   actionButton(right,'slide','Slide','↘',['slide']);
-  actionButton(right,'guard','Guard','⬡',['guard','down']);
+  const guard=actionButton(right,'guard','Guard','⬡',['guard','down']);
   const dash=actionButton(right,'dash','Dash','»',['temporal_dash']);
   const chant=actionButton(right,'chant','Chant','♪',['chant']);
+  const chantTimer=document.createElement('span');chantTimer.className='chant-countdown';chantTimer.hidden=true;chantTimer.setAttribute('aria-hidden','true');chant.appendChild(chantTimer);
   const interact=actionButton(right,'interact','Interact','✦',['interact']);
   const npcFixed=actionButton(right,'npc-fixed','Talk','E',['interact']);
   const clockButton=option(right,'Continue','◷',()=>advance?.(),'continue'); clockButton.dataset.action='continue';clockButton.hidden=true;
@@ -126,14 +127,33 @@ export function installTouchControls({ setSource, releaseSource, pause, advance,
   // Do not clear on a global lostpointercapture: transferring implicit
   // touch capture from the stage can emit a lost event for the old target.
   // The selected button's own listener handles its actual capture loss.
-  for(const event of ['pointerup','pointercancel'])document.addEventListener?.(event,e=>drop('touch:'+e.pointerId));
+  for(const event of ['pointerup','pointercancel'])document.addEventListener?.(event,e=>drop('touch:'+e.pointerId,event!=='pointerup'));
 
 
   function update(abilities) {
     for (const [b,on] of [[dash,abilities.dash],[chant,abilities.chant],[rewind,abilities.lastSecond]]) {
-      if (!on && !b.hidden) for (const [id,activeButton] of active) if (activeButton===b) drop(id);
+      if (!on && !b.hidden) for (const [id,activeButton] of active) if (activeButton===b) drop(id,true);
       b.hidden=!on;
     }
+  }
+  // Contact ownership is not proof of a successful guard. Read-only status
+  // must never disable the button or drop its Guard+Down chord.
+  function updateCombatStatus(player){
+    if(!player)return;
+    const requested=!!player.input?.isPressed('guard');
+    const activeGuard=player.health>0&&player.isGuarding;
+    const guardState=activeGuard?'active':requested?'queued':'idle';
+    if(guard.dataset.combatState!==guardState){guard.dataset.combatState=guardState;
+      guard.setAttribute('aria-label',guardState==='active'?'Guard: active':guardState==='queued'?'Guard: held, not active':'Guard');}
+    const dashState=player.silkRemaining>0?'silked':player.dashCooldownRemaining>0?'cooldown':player.health<=0||player._hurtRemaining>0||player.isDashing()?'busy':'ready';
+    if(dash.dataset.combatState!==dashState){dash.dataset.combatState=dashState;dash.setAttribute('aria-label',dashState==='silked'?'Dash: silk bound':dashState==='cooldown'?'Dash: recharging':dashState==='busy'?'Dash: temporarily unavailable':'Dash');}
+    const ratio=Math.max(0,Math.min(1,1-player.dashCooldownRemaining/Math.max(.01,player.dashCooldown)));
+    dash.style?.setProperty?.('--dash-charge',Math.round(ratio*100)+'%');
+    const chantState=player.chantCharging?'charging':player.chantCooldownRemaining>0?'cooldown':player.health<=0||player._hurtRemaining>0?'busy':'ready';
+    const label=chantState==='cooldown'?String(player.chantCountdown??Math.ceil(player.chantCooldownRemaining)):'';
+    chant.dataset.combatState=chantState;chantTimer.hidden=!label;chantTimer.textContent=label;
+    chant.setAttribute('aria-label',chantState==='cooldown'?'Chant: '+label+' seconds':chantState==='charging'?'Chant: charging':chantState==='busy'?'Chant: temporarily unavailable':'Chant: ready');
+    chant.style?.setProperty?.('--chant-charge',Math.round((player.chantChargeFraction??0)*100)+'%');
   }
   update({});
   function setEnabled(enabled) { if(!enabled)clear(); root.hidden=!enabled; }
@@ -157,5 +177,5 @@ export function installTouchControls({ setSource, releaseSource, pause, advance,
   }
   context();
   function getTarget(key) {return buttons.get({dash:'dash',chant:'chant',glide:'jump',airJump:'jump',lastSecond:'rewind'}[key]);}
-  return { root, update, clear, setEnabled, setInteractReady, setContinue, getTarget };
+  return { root, update, updateCombatStatus, clear, setEnabled, setInteractReady, setContinue, getTarget };
 }

@@ -99,7 +99,7 @@ export class VesselBoss extends Player {
     if (this.world.segmentBlocked(this.body.cx, this.body.cy, p.body.cx, p.body.cy, LAYER.WORLD)) return;
     this._hitIds.add(p);
     const accepted = p.receiveDamage(this.swingDamage + this.empowered, [this.body.cx, this.body.cy], this.swingVariant === SWING.BREAK ? 'guardbreak' : undefined);
-    this.emit('effect', accepted ? 'enemy_hit' : 'parry', [(p.body.cx + x) / 2, (p.body.cy + y) / 2], this._attackFacing);
+    this.emit('effect', accepted ? 'enemy_hit' : 'parry', [(p.body.cx + x) / 2, (p.body.cy + y) / 2], this._attackFacing,{presentation:'vessel-impact-echo'});
     this.empowered = 0;
     if (this.swingVariant === SWING.POGO) { this.body.vy = this.pogoBounce; this.attackCooldownRemaining = 0; this._attackVisualRemaining = 0; this.attackPhase = 'idle'; this._dashJump = false; }
   }

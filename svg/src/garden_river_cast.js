@@ -141,3 +141,17 @@ export function glideMarkup(facing, clock) {
   for (let i = 0; i < 4; i++) s += stroke(`M0,0 C${f(-facing * (10 + i * 8))},${f(-18 - Math.sin(clock * 6 + i) * 4)} ${f(-facing * (30 + i * 10))},${f(-20)} ${f(-facing * (44 + i * 12))},${f(-6 + i * 4)}`, i % 2 ? SILK : '#b9a9c8', 1 - i * 0.15);
   return s;
 }
+
+/** Small scarlet brood: original compact vector rig, no imported art. */
+export function redBroodlingMarkup({clock=0,facing=1,state='chase',flash=false}={}){
+  const moving=state==='chase',crouch=state==='landing'||state==='wind',tell=state==='wind';
+  let s='';
+  for(const side of [-1,1])for(let i=0;i<4;i++){
+    const swing=moving?Math.sin(clock*16+i*Math.PI*.62)*2.3:0;
+    const x=side*(9+i*1.4),knee=[side*(13+i*.8),-3+i*2+crouch*1],foot=[side*(16+i*.8)+swing,8+(i%2)*2];
+    s+=`<path d="M${side*6},${-5+i*3}L${knee[0]},${knee[1]}L${foot[0]},${foot[1]}" fill="none" stroke="#180c15" stroke-width="3.2" stroke-linecap="round"/><path d="M${side*6},${-5+i*3}L${knee[0]},${knee[1]}L${foot[0]},${foot[1]}" fill="none" stroke="#bb4656" stroke-width="1.3" stroke-linecap="round"/>`;
+  }
+  s+=`<ellipse cx="-5" cy="-2" rx="10" ry="8" fill="${flash?'#ffded2':'#a62b46'}" stroke="#ed9a97" stroke-width="1.1"/><path d="M-10,-5Q-7,-2 -11,4M-4,-8L-1,5" stroke="#712238" stroke-width="1.2" fill="none"/><ellipse cx="8" cy="1" rx="6" ry="5.5" fill="#6e1b35" stroke="#d97884"/><circle cx="10" cy="-1" r="1.5" fill="#ffe1bf"/><circle cx="13" cy="0" r="1.2" fill="#ffe1bf"/>`;
+  if(tell)s+='<path d="M8,-10L14,-15L20,-10" stroke="#ffe1bf" stroke-width="1.8" fill="none"/>';
+  return `<g data-red-broodling="${state}" transform="scale(${facing},1)">${s}</g>`;
+}

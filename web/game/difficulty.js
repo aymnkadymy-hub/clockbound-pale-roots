@@ -81,7 +81,7 @@ export function tuneEnemy(e) {
 // The owner requested 15% faster player movement and jump motion. Scale the
 // Shard's vertical launch and acceleration together to preserve jump apex and
 // running-jump reach. The Godot parity scenes and Vessel keep their original values.
-export const HERO_TUNING = { move: 1.12 * 1.15, accel: 1.3 * 1.15, braking: 1.25 * 1.15, walk: 1.15, jumpRate: 1.15, dashCooldown: 0.75, dashSpeed: 1.27, slide: 1.21, slideFloorRun: 1.15, slideCooldown: 0.75, backstepCooldown: 0.75, swingTime: 0.7, damage: 0.5, bossBlade: 1.15, bladeLength: 1.10, hitLock: 0.35 };
+export const HERO_TUNING = { move: 1.12 * 1.15, accel: 1.3 * 1.15, braking: 1.25 * 1.15, walk: 1.15, jumpRate: 1.15, dashCooldown: 0.75, dashSpeed: 1.27, slide: 1.21, slideFloorRun: 1.15, slideCooldown: 0.75, backstepCooldown: 0.75, swingTime: 0.7, damage: 0.5, bossBlade: 1.15, valerianBlade: 1.25, bladeLength: 1.10, hitLock: 0.35 };
 
 /** Apply HERO_TUNING to the scene's own Shard (never to the Vessel, which is built on the same class). */
 export function tuneHero(p, T = HERO_TUNING) {
@@ -102,8 +102,9 @@ export function tuneHero(p, T = HERO_TUNING) {
   p.jumpVelocity*=k;p.gravity*=k*k;p.maximumFallSpeed*=k;
   p.wallJumpVy*=k;p.wallJumpVx*=k;p.dashJumpSpeed*=k;p.pogoBounce*=k;
   p.slideSpeed *= T.slide; p.slideMinSpeed=T.slideFloorRun ? p.moveSpeed*T.slideFloorRun : p.slideMinSpeed; p.slideCooldown *= T.slideCooldown; p.backstepCooldown *= T.backstepCooldown;
-  p.swingTime = T.swingTime; p.damageScale = T.damage; p.bossBladeScale=T.bossBlade??1; p.hitAttackLock = T.hitLock;
+  p.swingTime = T.swingTime; p.damageScale = T.damage; p.bossBladeScale=T.bossBlade??1; p.valerianBladeScale=T.valerianBlade??1; p.hitAttackLock = T.hitLock;
   if (p.feel) p.feel = { ...p.feel, parry: false };
+  p.progressiveChant=true;
   p.tuned = true;
   return p;
 }

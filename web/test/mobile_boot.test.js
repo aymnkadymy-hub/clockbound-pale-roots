@@ -408,9 +408,9 @@ test('New Game confirmation preserves an older compatible save until explicit ac
 
 test('release entry versions all browser imports and the title settings expose the actual build',()=>{
   const html=readFileSync(new URL('../index.html',import.meta.url),'utf8');
-  assert.match(html,/Version 2\.9\.2/);assert.match(html,/main\.js\?v=2\.9\.2/);assert.match(html,/mobile\.css\?v=2\.9\.2/);
+  assert.match(html,/Version 2\.10\.5/);assert.match(html,/main\.js\?v=2\.10\.5/);assert.match(html,/mobile\.css\?v=2\.10\.5/);
   const map=JSON.parse(html.match(/<script type="importmap" id="release-import-map">([\s\S]*?)<\/script>/)[1]).imports;
-  for(const path of ['./game/scene_clockworks.js','./game/checkpoint_state.js','./game/arena_seal.js','./render/arena_seal_art.js','./audio/synth.js','./audio/director.js','./game/save.js','./touch.js'])assert.equal(map[path],path+'?v=2.9.2');
+  for(const path of ['./game/scene_clockworks.js','./game/checkpoint_state.js','./game/arena_seal.js','./render/arena_seal_art.js','./audio/synth.js','./audio/director.js','./game/save.js','./touch.js','./game/chant_charge.js','../svg/src/chant_energy.js'])assert.equal(map[path],path+'?v=2.10.5');
 });
 
 test('actual boss wake visibly announces sealed arena only while colliders are closed',async()=>{
@@ -422,4 +422,36 @@ test('actual boss wake visibly announces sealed arena only while colliders are c
   assert.equal(s.arenaSeal.closed,true);assert.equal(doc.ids['arena-notice'].hidden,false);assert.equal(doc.ids['arena-notice'].textContent,'Arena sealed');
   assert.match(win.clockbound.renderer.toString(),/data-gate-trim="decorative"/);
   s.restoreAtAnchor();frame(now+=100);assert.equal(doc.ids['arena-notice'].hidden,true);
+});
+
+test('actual mobile Chant ownership, quick tap, cooldown label, cancellation and gamepad re-arm',async()=>{
+  const {doc,win,frame}=audioTitleFixture();await import('../main.js?progressive-chant-bootstrap');
+  doc.ids['start-sound'].checked=false;doc.ids.start.fire('click');const s=win.clockbound.scene,p=s.player;
+  const root=doc.body.children.find(n=>n.id==='touch'),chant=root.children.flatMap(c=>c.children).find(c=>c.dataset.action==='chant');
+  let now=performance.now(),count=0;p.on('chant',()=>{count++;});const tick=(n=1)=>{for(let i=0;i<n;i++)frame(now+=17);};
+  assert.equal(chant.hidden,true);p.abilities.chant=true;tick(5);assert.equal(chant.hidden,false);
+  const down=id=>chant.fire('pointerdown',{pointerId:id,button:0,pointerType:'touch'});const up=id=>chant.fire('pointerup',{pointerId:id});const cancel=id=>chant.fire('pointercancel',{pointerId:id});
+  // Cancelled before first physics step never becomes a same-tick tap.
+  down(1);cancel(1);tick();assert.equal(count,0);
+  down(2);tick(8);down(3);cancel(2);tick(5);assert.equal(p.chantCharging,true);
+  assert.equal(s.input.isPressed('chant'),true);up(3);tick();assert.equal(count,1);
+  const timer=chant.children[2];assert.equal(timer.hidden,false);assert.equal(timer.textContent,p.chantCountdown);
+  const old=p.chantCooldownRemaining;win.fire('keydown',{code:'KeyP',target:doc.body});tick(60);assert.equal(p.chantCooldownRemaining,old);
+  win.fire('keydown',{code:'Escape',target:doc.body});tick(100);assert.equal(timer.hidden,true);
+  // Clearing a held charge on pause never casts it on resume.
+  down(4);tick(30);assert.ok(p.chantCharging);win.fire('keydown',{code:'KeyP',target:doc.body});assert.equal(p.chantCharging,false);
+  win.fire('keydown',{code:'Escape',target:doc.body});tick(5);up(4);tick();assert.equal(count,1);
+  // Real keyboard same-tick press/release uses no extra simulation step.
+  win.fire('keydown',{code:'KeyK',target:doc.body});win.fire('keyup',{code:'KeyK',target:doc.body});tick();assert.equal(count,2);assert.equal(timer.textContent,'0.5');
+  tick(40);assert.equal(timer.hidden,true);
+  const pad={connected:true,buttons:Array.from({length:16},()=>({pressed:false})),axes:[0,0]};
+  const descriptor=Object.getOwnPropertyDescriptor(globalThis.navigator,'getGamepads');
+  Object.defineProperty(globalThis.navigator,'getGamepads',{configurable:true,value:()=>[pad]});
+  try{
+    pad.buttons[5].pressed=true;tick(15);assert.equal(p.chantCharging,true);
+    win.fire('keydown',{code:'KeyP',target:doc.body});tick(10);assert.equal(p.chantCharging,false);
+    win.fire('keydown',{code:'Escape',target:doc.body});tick(10);assert.equal(p.chantCharging,false,'held pad does not rearm after pause');
+    pad.buttons[5].pressed=false;tick();assert.equal(count,2);
+    pad.buttons[5].pressed=true;tick();pad.buttons[5].pressed=false;tick();assert.equal(count,3);
+  }finally{if(descriptor)Object.defineProperty(globalThis.navigator,'getGamepads',descriptor);else delete globalThis.navigator.getGamepads;}
 });

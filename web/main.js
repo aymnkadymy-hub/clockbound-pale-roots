@@ -34,7 +34,7 @@ const SCENES = { main: MainScene, clockworks: ClockworksStoryScene, crypts: Cryp
 const assetBase = window.CLOCKBOUND_ASSET_BASE ?? '../';
 const store = new SaveStore((() => { try { return window.localStorage; } catch { return null; } })());
 // A new build may read a compatible older save; never delete it on boot.
-const BUILD = window.CLOCKBOUND_BUILD ?? '2.9.2';
+const BUILD = window.CLOCKBOUND_BUILD ?? '2.10.5';
 const validSave = s => s && Object.hasOwn(SCENES,s.scene) ? s : null;
 let saved = validSave(store.load());
 let resumedSave=false;
@@ -63,11 +63,18 @@ const acquisition=new AcquisitionObserver(), bossClock=new BossClock(2);
 const reduced=typeof matchMedia==='function'&&matchMedia('(prefers-reduced-motion: reduce)').matches;
 const feedback=new ProgressFeedback(document,acquisition,{reduced});
 let discardNextElapsed = false;
+let padChantNeedsRelease=false;
+function releaseInputSource(id,cancelled=false){
+  const ownedChant=inputs.sources.get(id)?.has('chant');inputs.release(id);
+  if(cancelled&&ownedChant&&!scene?.input?.isPressed('chant')){scene?.player.cancelChantCharge?.();scene?.input?.pressedThisTick.delete('chant');scene?.input?.releasedThisTick.delete('chant');}
+}
 function clearInputs() {
   const input = scene?.input;
   // The original player shortens a rising jump on its release edge. Clear stale
   // presses, but retain this one real release until the next simulation tick.
   const jumpReleased = input?.isPressed('jump') || input?.justReleased('jump');
+  if(inputs.sources.get('pad')?.has('chant'))padChantNeedsRelease=true;
+  scene?.player.cancelChantCharge?.();
   touch?.clear(); inputs.clear(); input?.releaseAll(); input?.endTick();
   if (jumpReleased) input.releasedThisTick.add('jump');
 }
@@ -143,7 +150,7 @@ function startScene(id, options = {}) {
   transitionTimer = null; transitionPending = null; finalTransition=null;
   feedback.cancelScene();arenaNoticeUntil=-1;
   const Ctor = SCENES[id] ?? CryptsScene;
-  if (renderer) renderer.r.root.remove();
+  if (renderer) {renderer.disposePresentation?.();renderer.r.root.remove();}
   scene = new Ctor();
   if (carried) applyCarry(scene, carried, id); else if (!options.save) applyCarry(scene, null, id); // opened directly: what the story gave before it
   resumedSave=false;
@@ -185,6 +192,7 @@ function scheduleTransition(ref, next, cinematic=false) {
   if (transitionTimer !== null || scene !== ref) return;
   const token = { ref, next, handle: null, cinematic, startedAt:performance.now(),safe:cinematic&&safeCinematic(ref) };
   transitionTimer = token;
+  ref.player.cancelChantCharge?.();ref.input.pressedThisTick.delete('chant');ref.input.releasedThisTick.delete('chant');
   if(token.safe){clearInputs();refreshDisplay();}
   token.handle = setTimeout(() => {
     if (transitionTimer !== token || scene !== ref) return;
@@ -257,7 +265,7 @@ window.addEventListener('blur', clearInputs);
 document.addEventListener('visibilitychange', () => { discardNextElapsed = true; clearInputs(); if(document.hidden && audio.ctx) audio.ctx.suspend?.(); else if(canPlay() && audio.ctx) audio.ctx.resume?.(); });
 touch = installTouchControls({
   setSource: (id,actions) => { if(inputAllowed()) { inputs.set(id,actions); display.dismissNotice(); } },
-  releaseSource: id => inputs.release(id),
+  releaseSource: (id,cancelled) => releaseInputSource(id,cancelled),
   pause: () => togglePanel(), advance:()=>attemptBossContinue(), force: params.has('touch')
 });
 refreshDisplay();
@@ -268,14 +276,16 @@ let padPause = false;
 function pollGamepad() {
   const pads = navigator.getGamepads ? navigator.getGamepads() : [];
   const pad = pads && [...pads].find((g) => g && g.connected);
-  if (!pad) { inputs.release('pad'); padPause = false; return; }
+  if (!pad) {if(inputs.sources.get('pad')?.has('chant'))padChantNeedsRelease=true;releaseInputSource('pad',true); padPause = false; return; }
   if (pad.buttons[9]?.pressed && !padPause && !menu && !isTransitionHold()) togglePanel();
   padPause = !!pad.buttons[9]?.pressed;
-  if (!inputAllowed()) { inputs.release('pad'); return; }
+  if(!pad.buttons[5]?.pressed)padChantNeedsRelease=false;
+  if (!inputAllowed()) {if(pad.buttons[5]?.pressed)padChantNeedsRelease=true;releaseInputSource('pad',true);return; }
   const held = new Set();
   for (const [i, action] of Object.entries(PAD)) if (pad.buttons[i]?.pressed) held.add(action);
   if (pad.axes[0] < -0.4) held.add('move_left'); if (pad.axes[0] > 0.4) held.add('move_right');
   if (pad.axes[1] > 0.5 || pad.buttons[13]?.pressed || pad.buttons[6]?.pressed) held.add('down');
+  if(padChantNeedsRelease)held.delete('chant');
   inputs.set('pad',held);
 }
 
@@ -299,7 +309,7 @@ function togglePanel() {
   Object.assign(panel.style, { position: 'fixed', left: '50%', top: '50%', transform: 'translate(-50%,-50%)', width: 'min(34rem, calc(100% - 32px))', boxSizing: 'border-box', padding: '1rem 1.25rem', background: 'rgba(5,9,15,.94)', border: '1px solid #334b58', color: '#e4e9dd', font: '14px/1.6 system-ui, sans-serif', zIndex: 10 });
   const mins = Math.floor(save.stats.ticks / 3600), secs = Math.floor(save.stats.ticks / 60) % 60;
   const region = t(lang, scene.data.overlayTitle ? scene.data.overlayTitle[0] : 'overlay.title1');
-  panel.innerHTML = `<b style="color:#d8b77a">Paused</b> <small>Version 2.9.2</small><br>`
+  panel.innerHTML = `<b style="color:#d8b77a">Paused</b> <small>Version 2.10.5</small><br>`
     + `Region: ${region} · Anchor: ${save.checkpoint ? t(lang, 'wp.title.' + save.checkpoint) : ('none')}<br>`
     + `Time ${mins}:${String(secs).padStart(2, '0')} · Deaths ${save.stats.deaths} · Kills ${save.stats.kills} · Dash: ${save.abilities.dash ? '✓' : '✗'} · Chant: ${save.abilities.chant ? '✓' : '✗'}<br>`
     + `<label>Save code<br><textarea id="savecode" readonly style="width:100%;height:4.5em;font:11px monospace;background:#0b1118;color:#9fb4bd;border:1px solid #334b58">${encode(save)}</textarea></label>`
@@ -343,6 +353,7 @@ function frame(now) {
   const steps = !canPlay() || isTransitionHold() || now < freezeUntil ? 0 : step.advance(elapsed);
   for (let i = 0; i < steps; i++) scene.tick();
   touch?.update(scene.player.abilities);
+  touch?.updateCombatStatus(scene.player);
   if (canPlay() && scene.ending?.newJourney) { scene.ending.newJourney=false; if(!saved||window.confirm('Start a new game and replace your saved journey?')){clearForNewJourney();carried=null;startScene(PROJECT.webStart);} } // the ending's card: a new journey, as the reset button does
   const t1 = performance.now();
   renderer.render();
@@ -363,7 +374,7 @@ function frame(now) {
   const token=transitionTimer??transitionPending;
   feedback.updateTransition(now,token?.cinematic?token:finalTransition,canPlay());
   feedback.update(now,{scene,renderer,touch,visible:canPlay()&&!isTransitionHold()});
-  audio.update(scene.camera.x);
+  audio.update(scene.camera.x,canPlay()&&!isTransitionHold());
   const t2 = performance.now();
   simMs = simMs * 0.9 + (t1 - t0) * 0.1; drawMs = drawMs * 0.9 + (t2 - t1) * 0.1;
   frames++; fpsTimer += elapsed;

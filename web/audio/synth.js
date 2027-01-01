@@ -70,6 +70,19 @@ const SOUNDS = {
   gate_bellknight: () => fadeOut(mix(thump(45,0.12,701,0.65),bandpass(gen(0.65,702,(t,i,r)=>r.next()*Math.exp(-t/.21)*(0.3+0.7*Math.abs(Math.sin(TAU*17*t)))),950,0.9),0.65),0.06),
   gate_valerian: () => fadeOut(mix(bandpass(gen(0.72,703,(t,i,r)=>r.next()*Math.sin(Math.PI*t/.72)**1.5*(0.45+0.55*Math.abs(Math.sin(TAU*3.4*t)))),440,1.1),breath(0.64,704,170,1400,.25),.45),.08),
   gate_motherweaver: () => fadeOut(mix(bandpass(gen(.88,705,(t,i,r)=>r.next()*Math.sin(Math.PI*t/.88)*(0.3+0.7*Math.abs(Math.sin(TAU*9*t)))),1550,1.4),breath(.82,706,750,3400,.38),.5),.08),
+  // The Weaver's decorative lattice catches after the original silk throw.
+  // One short unpitched ivory/rope snap, not a new score or attack sound.
+  // A brief nonlexical rough exhale/sob, unique to the Weaver tearing free.
+  // Deterministic filtered breath/formant texture; no human voice sample.
+  weaver_lament: () => {
+    const raw=gen(.96,720,(t,i,r)=>{
+      const a=t<.39?Math.sin(Math.PI*t/.39)**2:t>=.49&&t<.92?.78*Math.sin(Math.PI*(t-.49)/.43)**2:0;
+      const phase=TAU*(87*t+3.2*Math.sin(TAU*2.1*t)+.1*Math.sin(TAU*19*t));
+      return a*(r.next()*.70+Math.sin(phase)*.22+Math.sin(2*phase)*.11);
+    });
+    return fadeOut(lowpass(mix(bandpass(new Float32Array(raw),410,.9),bandpass(new Float32Array(raw),1030,1.2),.5),1750),.04);
+  },
+  gate_motherweaver_latch: () => fadeOut(mix(bandpass(gen(.19,718,(t,i,r)=>r.next()*(dec(t,.025)+.35*dec(Math.max(0,t-.048),.03)*(t>=.048?1:0))),1250,1.0),thump(85,.045,719,.17),.4),.025),
   gate_clockmaker: () => fadeOut(mix(gen(.83,707,(t,i,r)=>{const k=t<.24?t:t<.52?t-.24:t-.52;return r.next()*Math.exp(-k/.025)*(t<.24?.8:t<.52?.48:.36);}),lowpass(gen(.83,708,(t,i,r)=>r.next()*Math.sin(Math.PI*t/.83)*.35),620),.65),.06),
   gate_vessel: () => fadeOut(mix(highpass(gen(.72,709,(t,i,r)=>r.next()*Math.exp(-t/.09)*(Math.abs(r.next())>.82?1:.18)),1450),bandpass(gen(.72,710,(t,i,r)=>r.next()*Math.sin(Math.PI*t/.72)**2*(.55+.45*Math.abs(Math.sin(TAU*5.2*t)))),720,1.0),.46),.075),
   slam: () => fadeOut(mix(mix(thump(48, 0.3, 15, 0.7), lowpass(gen(0.5, 115, (t, i, r) => r.next() * dec(t, 0.1)), 600), 0.6), gen(0.7, 215, (t) => partials(t, [[196, 0.25, 0.35], [294, 0.15, 0.3]])), 1), 0.05),
@@ -78,8 +91,17 @@ const SOUNDS = {
   silk: () => fadeOut(breath(0.35, 18, 1800, 6000, 0.14), 0.03),
   organ: () => fadeOut(gen(0.6, 31, (t) => (tone(t, 110) + 0.5 * tone(t, 220) + 0.3 * tone(t, 330) + 0.2 * tone(t, 440) + 0.1 * tone(t, 660)) * (1 + 0.03 * Math.sin(TAU * 5 * t)) * swell(t, 0.04) * dec(Math.max(0, t - 0.38), 0.09) * 0.3), 0.05),
   organ_break: () => fadeOut(mix(gen(1.4, 32, (t) => (tone(t, 110) + tone(t, 116.5) + tone(t, 164) + tone(t, 174)) * dec(t, 0.55) * 0.18), mix(lowpass(gen(1.0, 132, (t, i, r) => r.next() * dec(t, 0.3)), 1800), gen(1.2, 232, (t) => partials(t, [[2000, 0.2, 0.3], [2900, 0.12, 0.25]])), 1), 0.6), 0.1),
+  // A quiet seamless texture, not a tune; the live director raises its
+  // playback rate and gain only while a charge genuinely accumulates.
+  chant_charge: () => fadeOut(fadeIn(bandpass(gen(.48,987,(t,i,r)=>r.next()*(.72+.28*Math.sin(TAU*17*t))),1150,.8),.025),.025),
   chant: () => fadeOut(gen(0.6, 33, (t) => (tone(t, 587 + 300 * swell(t, 0.45)) + 0.35 * tone(t, 1174 + 600 * swell(t, 0.45)) + 0.15 * tone(t, 1761)) * Math.sin(Math.PI * Math.min(1, t / 0.6)) * 0.55), 0.04),
   // glass and silk creatures
+  // Original nonmusical combat transients. Dull blocked contact, bright
+  // perfect contact, broken shield, and a soft glass vitality latch.
+  guard_block: () => fadeOut(mix(thump(105,.035,810,.12),bandpass(gen(.12,811,(t,i,r)=>r.next()*dec(t,.025)),900,1.1),.45),.01),
+  guard_perfect: () => fadeOut(mix(gen(.17,812,(t,i,r)=>partials(t,[[1800,.4,.035],[3160,.22,.065],[4730,.14,.038]])+(t<.004?r.next()*.28:0)),thump(170,.023,813,.1),.4),.02),
+  guard_broken: () => fadeOut(mix(bandpass(gen(.18,814,(t,i,r)=>r.next()*(dec(t,.02)+.52*dec(Math.max(0,t-.046),.026)*(t>=.046?1:0))),1600,.85),thump(80,.055,815,.18),.5),.025),
+  vitality: () => fadeOut(mix(gen(.16,816,(t,i,r)=>partials(t,[[760,.4,.045],[1660,.22,.035],[2950,.13,.024]])+(t<.006?r.next()*.12:0)),thump(115,.025,817,.09),.3),.02),
   parry: () => fadeOut(mix(gen(0.25, 19, (t, i, r) => (t < 0.003 ? r.next() * 0.3 : 0) + partials(t, [[2800, 0.35, 0.07], [4200, 0.2, 0.05], [5600, 0.1, 0.04]])), thump(200, 0.03, 119, 0.08), 0.4)),
   glass_crack: () => fadeOut(highpass(gen(0.12, 20, (t, i, r) => r.next() * dec(t, 0.025) * (Math.abs(r.next()) > 0.5 ? 1.2 : 0.3)), 2000)),
   glass_shatter: () => fadeOut(mix(highpass(gen(0.6, 21, (t, i, r) => r.next() * dec(t, 0.2) * (Math.abs(r.next()) > 0.93 ? 1.8 : 0.4)), 1500), gen(0.6, 121, (t) => partials(t, [[2600, 0.15, 0.25], [3700, 0.1, 0.2]])), 1), 0.04),

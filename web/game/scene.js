@@ -23,6 +23,7 @@ import { AshCarapace } from './carapace.js';
 import { TickMite, SilkNurse } from './swarm.js';
 import { GlassWorm, VineTrap, FrostHusk, IcePike } from './garden_river.js';
 import { segmentHitsRect } from '../../engine/core/geom.js';
+import {createChantProjectile,chantSolidContacts} from './chant_charge.js';
 import { Effects } from './effects.js';
 import { Hud } from './hud.js';
 import { Camera } from './camera.js';
@@ -67,8 +68,20 @@ export class Scene {
     this.addToGroup(this.player, 'player');
     this.addToGroup(this.dummy, 'attack_targets');
     for (const h of this.enemies) { this.addToGroup(h, 'attack_targets'); this.addToGroup(h, 'enemies'); }
-    for (const e of [this.player, this.dummy, ...this.enemies]) e.on('effect', (kind, at, dir) => { this.effects.burst(at, kind, dir); this.events.emit('effect', kind, at, dir, e === this.player && (kind === 'step' || kind === 'land') ? { surface: this.player.body.floorSolid?.surface ?? 'stone' } : undefined); });
-    this.player.on('chant', (at, dir, charged = 0) => this.projectiles.push({ kind: 'chant', x: at[0], y: at[1], vx: dir * 420, vy: 0, gravity: 0, life: 1.25 + 0.75 * charged, radius: 16 + 8 * charged, damage: 1 + charged, charged, owner: this.player, hits: new Set() }));
+    for (const e of [this.player, this.dummy, ...this.enemies]) e.on('effect', (kind, at, dir) => { this.effects.burst(at, kind, dir); this.events.emit('effect', kind, at, dir, e === this.player ? { source: 'player', ...((kind === 'step' || kind === 'land') ? {surface: this.player.body.floorSolid?.surface ?? 'stone'} : {}) } : undefined); });
+    this.player.on('chant', (at, dir, charged = 0, payload) => {
+      // Only the active Mother Weaver receives partial upward initial aim.
+      // This is a one-time cast vector, never a seeking projectile.
+      let vx=dir*420,vy=0;
+      const b=this.boss,dx=b?b.x-at[0]:0,dy=b?b.y-at[1]:0;
+      if(b?.type==='motherweaver'&&b.active&&b.health>0&&dy< -30&&dx*dir>=18&&Math.hypot(dx,dy)<=520&&
+         !this.world.segmentBlocked(at[0],at[1],b.x,b.y,LAYER.WORLD)){
+        const angle=Math.max(-38*Math.PI/180,Math.atan2(dy,Math.abs(dx))*.85);
+        vx=dir*420*Math.cos(angle);vy=420*Math.sin(angle);
+      }
+      const q=createChantProjectile(at,dir,charged,payload,this.player);
+      q.vx=vx;q.vy=vy;this.projectiles.push(q);
+    });
     // what the hounds hear: running steps, jumps, hard landings, dashes, blade swings and hits
     const NOISE = { jump: 0.9, land: 1.0, dash_start: 1.0, hit: 0.8, step: 0 };
     this.player.on('effect', (kind, at) => {
@@ -124,15 +137,18 @@ export class Scene {
       let gone = q.life <= 0;
       if (q.kind === 'chant') {
         // the chant shatters glass, hurts every enemy once, cuts a silk thread, and dies on solid stone
-        if (this.boss?.pull && typeof this.boss.cutThread === 'function') this.boss.cutThread();
-        for (const s of this.world.solidsFor(LAYER.WORLD)) {
-          if (!segmentHitsRect(ox, oy, q.x, q.y, s)) continue;
+        const mask=q.progressive?(q.owner?.body?.mask??LAYER.WORLD):LAYER.WORLD;
+        let blocked=false,blockedAtOrigin=false;
+        const contacts=q.progressive?chantSolidContacts(this.world,ox,oy,q.x,q.y,q.radius,mask):this.world.solidsFor(mask).filter(s=>segmentHitsRect(ox,oy,q.x,q.y,s)).map(s=>({solid:s,t:1}));
+        for (const {solid:s,t} of contacts) {
           if (s.glass) { s.enabled = false; s.visible = false; this.effects.burst([s.cx, s.cy], 'glass_shatter', q.vx > 0 ? 1 : -1); this.events.emit('effect', 'glass_shatter', [s.cx, s.cy], 0); this.events.emit('glass_broken', s); }
-          else gone = true;
+          else {gone=true;if(q.progressive){blocked=true;blockedAtOrigin=t<=1e-6;const safe=Math.max(0,t-1e-5);q.x=ox+(q.x-ox)*safe;q.y=oy+(q.y-oy)*safe;break;}}
         }
+        if ((!q.progressive||!blocked) && this.boss?.pull && typeof this.boss.cutThread === 'function') this.boss.cutThread();
         for (const c of this.world.capsuleOverlaps(ox, oy, q.x, q.y, q.radius, LAYER.TARGETS, 8)) {
           const o = c.owner;
           if (!o || q.hits.has(o) || typeof o.receiveHit !== 'function' || !o.groups?.has('enemies')) continue;
+          if(q.progressive&&(blockedAtOrigin||this.world.segmentBlocked(ox,oy,c.cx,c.cy,mask)))continue;
           q.hits.add(o);
           const before=o.health;
           if (o.receiveHit(q.damage ?? 1, [ox, oy], 'chant') !== false) {
@@ -141,14 +157,14 @@ export class Scene {
           }
         }
         // the Shard's chant and a dark wave meet and cancel
-        for (const w of this.projectiles) if (w.kind === 'wave' && w.life > 0 && Math.hypot(w.x - q.x, w.y - q.y) < q.radius + w.radius) { w.life = 0; gone = true; this.effects.burst([w.x, w.y], 'glass_shatter', 0); this.events.emit('effect', 'parry', [w.x, w.y], 0); }
+        for (const w of this.projectiles) if (w.kind === 'wave' && w.life > 0 && (!q.progressive||(!blockedAtOrigin&&!this.world.segmentBlocked(ox,oy,w.x,w.y,mask))) && Math.hypot(w.x - q.x, w.y - q.y) < q.radius + w.radius) { w.life = 0; gone = true; this.effects.burst([w.x, w.y], 'glass_shatter', 0); this.events.emit('effect', 'parry', [w.x, w.y], 0); }
         if (gone) this.projectiles.splice(i, 1);
         continue;
       }
       if (!gone && this.world.solidsFor(LAYER.WORLD).some((s) => segmentHitsRect(ox, oy, q.x, q.y, s))) gone = true;
       // the blade's active sweep cuts a silk ball out of the air
       if (!gone && (q.kind === 'silk' || q.kind === 'page' || q.kind === 'shard' || q.kind === 'wave') && p.attackPhase === 'active' && Math.abs(q.x - (p.x + p._attackFacing * 28)) < 36 && Math.abs(q.y - (p.y - 8)) < 36) { gone = true; this.stats.silkCut = (this.stats.silkCut ?? 0) + 1; this.effects.burst([q.x, q.y], 'parry', p._attackFacing); this.events.emit('effect', 'parry', [q.x, q.y], p._attackFacing); }
-      if (!gone && p.isGuarding && (q.x - p.x) * p.facing > 0 && Math.abs(q.x - p.x) < 22 + q.radius && Math.abs(q.y - p.y) < 30 + q.radius) { gone = true; p.blocks++; this.effects.burst([q.x, q.y], 'parry', p.facing); this.events.emit('effect', 'block', [q.x, q.y], p.facing); }
+      if (!gone && p.isGuarding && (q.x - p.x) * p.facing > 0 && Math.abs(q.x - p.x) < 22 + q.radius && Math.abs(q.y - p.y) < 30 + q.radius) { gone = true; p.blocks++; this.effects.burst([q.x, q.y], 'parry', p.facing); this.events.emit('effect', 'block', [q.x, q.y], p.facing,{source:'player',projectile:true}); }
       if (!gone && p.health > 0 && Math.abs(q.x - p.x) < 14 + q.radius && Math.abs(q.y - p.y) < 26 + q.radius) {
         // silk stings (its damage, when it has one) and binds; like a blow, it passes through a slide or a backstep
         if (q.kind === 'silk') { if (!(p._dodgeRemaining > 0)) { p.applySilk(q.silkSeconds ?? q.owner?.silkSeconds ?? 4); if (q.damage) p.receiveDamage(q.damage, [q.x - q.vx * 0.05, q.y]); gone = true; } }
@@ -190,6 +206,7 @@ export class Scene {
     else {
       for (const h of this.enemies) h.step(dt);
       for (const e of this.steppers) e.step(dt);
+      this.boss?.stepBroodlings?.(dt);
       this._stepProjectiles(dt);
     }
     this.input.endTick();
@@ -216,6 +233,7 @@ export class Scene {
       effects: [this.effects.particles.length, this.effects.rings.length],
       projectiles: this.projectiles.map((q) => [q.x, q.y, q.vx, q.vy, q.life]),
       silk: p.silkRemaining,
+      ...(this.boss?.broodlings?.length?{broodlings:this.boss.broodlings.map(e=>[e.x,e.y,e.health,e.state,e.timer])}:{}),
       camera: [this.camera.x, this.camera.y],
     };
   }

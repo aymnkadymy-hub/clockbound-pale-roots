@@ -216,6 +216,59 @@ export class IcePike extends Emitter {
   pose() { return { state: this.state, clock: this._clock, facing: this.facing, flash: this._flash > 0, under: this.state === 'swim', vy: this._vy, health: this.health }; }
 }
 
+// Temporary Weaver summons are not authored checkpoint enemies, do not
+// participate in ordinary-enemy healing/relay bookkeeping, and never pin
+// the Shard. A standard story blade does .5 damage: exactly two light hits.
+export const BROOD = Object.freeze({maxActive:2,maxThrows:3,tell:.75,flight:.5,landing:.30,biteTell:.35,biteCooldown:1.0,speed:130,health:1});
+export class RedBroodling extends Emitter {
+  constructor(world,boss,target){
+    super();this.world=world;this.boss=boss;this.type='redbroodling';this.name='RedBroodling';this.groups=new Set(['attack_targets','enemies']);
+    this.healthMax=BROOD.health;this.health=this.healthMax;this.hitCount=0;this.state='flying';this.facing=1;this.age=0;this.timer=BROOD.flight;
+    this.start=[boss.x,boss.y+22];this.target=target;
+    this.body=world.addBody(new Body(this.start[0],this.start[1],36,22,{layer:0,mask:0,owner:this,name:'RedBroodling'}));
+  }
+  get x(){return this.body.cx;}get y(){return this.body.cy;}
+  receiveHit(damage,source){
+    if(this.health<=0||this.state==='flying'||damage<=0)return false;
+    this.health=Math.max(0,this.health-damage);this.hitCount++;
+    this.emit('effect','glass_crack',[this.x,this.y],source[0]<=this.x?1:-1);
+    if(this.health===0){this.state='dead';this.body.layer=0;this.body.enabled=false;this.emit('effect','glass_shatter',[this.x,this.y],0);}
+    return true;
+  }
+  step(dt){
+    const b=this.body,p=this.boss.findPlayer();this.age+=dt;this.timer=Math.max(0,this.timer-dt);
+    if(this.state==='dead')return;
+    if(this.state==='flying'){
+      const q=1-this.timer/BROOD.flight,arc=Math.min(42,Math.max(0,this.start[1]-this.boss.roofY-25));
+      b.cx=this.start[0]+(this.target-this.start[0])*q;b.cy=this.start[1]+(this.boss.floorTop-b.hh-this.start[1])*q-Math.sin(Math.PI*q)*arc;
+      if(this.timer<=0){this.state='landing';this.timer=BROOD.landing;b.cx=this.target;b.cy=this.boss.floorTop-b.hh;b.layer=LAYER.TARGETS;b.mask=LAYER.WORLD|8;b.onFloor=true;this.emit('effect','land',[b.cx,this.boss.floorTop],0);}
+      return;
+    }
+    if(!p||p.health<=0)return;
+    // One committed minion at a time, and no bite may land amid an existing
+    // boss attack/volley or form burst. A warning can withdraw harmlessly.
+    const allowed=this.boss.canBroodBite(this);
+    const dx=p.x-b.cx;
+    b.vx=0;b.vy=Math.min(800,b.vy+GRAVITY*dt);
+    if(this.state==='landing'){if(this.timer<=0)this.state='chase';}
+    else if(this.state==='chase'){
+      if(Math.abs(dx)>3)this.facing=dx>=0?1:-1;
+      if(Math.abs(dx)<30&&Math.abs(p.y-b.cy)<45&&allowed){this.state='wind';this.timer=BROOD.biteTell;}
+      else if(Math.abs(dx)>20)b.vx=this.facing*BROOD.speed;
+    }else if(this.state==='wind'){
+      if(!allowed){this.state='recover';this.timer=.25;}
+      else if(this.timer<=0){
+        this.state='recover';this.timer=BROOD.biteCooldown;
+        this.emit('effect','bite',[b.cx+this.facing*15,b.cy-5],this.facing);
+        if(Math.abs(dx)<36&&dx*this.facing>=-4&&Math.abs(p.y-b.cy)<42)p.receiveDamage(1,[b.cx,b.cy]);
+      }
+    }else if(this.state==='recover'&&this.timer<=0)this.state='chase';
+    b.moveAndSlide(this.world,dt);
+    b.cx=clamp(b.cx,this.boss.arenaLeft+34.1,this.boss.arenaRight-34.1);
+  }
+  dispose(){this.health=0;this.state='dead';this.body.enabled=false;this.body.layer=0;this.world.removeBody(this.body);}
+}
+
 export class MotherWeaver extends Emitter {
   /** @param {{x:number, y:number, floorTop:number, roofY:number, lowY:number, arenaLeft:number, arenaRight:number, triggerX:number, health?:number}} d */
   constructor(world, d) {
@@ -230,6 +283,8 @@ export class MotherWeaver extends Emitter {
     /** webs she spins on the floor in phase 2: {x, w, life} */ this.webs = [];
     this.reward = null;
     this.findPlayer = () => null; this.spawnProjectile = () => {};
+    this.broodlings=[];this.broodThrows=0;this.broodTarget=null;
+    this.canThrowBrood=()=>false;this.canBroodBite=()=>false;
   }
   get x() { return this.body.cx; } get y() { return this.body.cy; } get position() { return [this.body.cx, this.body.cy]; }
   setPosition(x, y) { this.body.cx = x; this.body.cy = y; }
@@ -237,7 +292,7 @@ export class MotherWeaver extends Emitter {
   get lowered() { return this.phase2 || this.body.cy >= this.lowY - 4; }
   get vulnerable() { return this.active && this.health > 0 && this.lowered && !['dying', 'dead', 'tear'].includes(this.state); }
   /** Gathering or landing a blow (a spit, a drop to bite, a bite, a lunge, a web): never cut short, not by her own tear. */
-  get attacking() { return ['spin_wind', 'descend', 'bite_wind', 'bite', 'lunge_wind', 'lunge', 'web_wind'].includes(this.state); }
+  get attacking() { return ['spin_wind', 'descend', 'bite_wind', 'bite', 'lunge_wind', 'lunge', 'web_wind', 'brood_wind'].includes(this.state); }
   get parryWindow() { return (this.state === 'bite_wind' || this.state === 'lunge_wind') && this._stateRemaining <= 0.2; }
   parry() { if (!this.parryWindow) return false; this.body.vx = 0; this._flashRemaining = 0.15; this._setState('rest', 1.3); this.emit('effect', 'parry', [this.body.cx + this.facing * 40, this.body.cy], this.facing); this.emit('parried_by_player'); return true; }
   step(dt) {
@@ -262,9 +317,11 @@ export class MotherWeaver extends Emitter {
       case 'descend': {
         // she runs along the roof to above the Shard, then drops on it (nowhere under her roof is safe)
         const tx = clamp(p && p.health > 0 ? p.x : b.cx, this.arenaLeft + 55, this.arenaRight - 55);
-        if (b.cy <= this.roofY + 52 && Math.abs(b.cx - tx) > 4) { b.cx = moveToward(b.cx, tx, 340 * dt); this.facing = tx >= b.cx ? 1 : -1; break; }
-        b.cy = moveToward(b.cy, this.lowY, 260 * dt);
-        if (b.cy >= this.lowY) this._setState('bite_wind', 0.5);
+        if (b.cy <= this.roofY + 52 && Math.abs(b.cx - tx) > 4) { b.cx = moveToward(b.cx, tx, 340 * 1.18 * dt); this.facing = tx >= b.cx ? 1 : -1; break; }
+        b.cy = moveToward(b.cy, this.lowY, 260 * 1.18 * dt);
+        // Landing is a genuine safe opening: the body approaches without
+        // automatic contact/bite damage. Phase-two bites remain telegraphed.
+        if (b.cy >= this.lowY) this._setState('linger', 1.20);
         break;
       }
       case 'bite_wind':
@@ -275,14 +332,14 @@ export class MotherWeaver extends Emitter {
         if (this._stateRemaining <= 0) this._setState(this.phase2 ? 'recover' : 'linger', 0.9);
         break;
       case 'linger': if (this._stateRemaining <= 0) this._setState('rise'); break; // open while she lingers low
-      case 'rise': b.cy = moveToward(b.cy, this.roofY + 50, 220 * dt); if (b.cy <= this.roofY + 50) this._choose(); break;
+      case 'rise': b.cy = moveToward(b.cy, this.roofY + 50, 220 * 1.18 * dt); if (b.cy <= this.roofY + 50) this._choose(); break;
       case 'tear': if (this._stateRemaining <= 0) { this.phase2 = true; b.cy = this.floorTop - 35; this._step = 0; this.emit('phase', 2); this._choose(); } break;
       case 'crawl': {
         if (!p || p.health <= 0) { b.vx = 0; break; }
         const dx = p.x - b.cx;
         if (Math.abs(dx) <= 80) { b.vx = 0; this._setState('bite_wind', 0.4); break; }
         if (Math.abs(dx) > 220 && Math.abs(dx) < 500 && this._lungeCooldown <= 0) { b.vx = 0; this._lungeCooldown = 3; this._setState('lunge_wind', 0.4); break; }
-        b.vx = this.facing * 160; b.cx = clamp(b.cx + b.vx * dt, this.arenaLeft + 55, this.arenaRight - 55);
+        b.vx = this.facing * 160 * 1.18; b.cx = clamp(b.cx + b.vx * dt, this.arenaLeft + 55, this.arenaRight - 55);
         if (this._stateRemaining <= 0) { b.vx = 0; this._choose(); }
         break;
       }
@@ -295,6 +352,19 @@ export class MotherWeaver extends Emitter {
       case 'web_wind':
         if (this._stateRemaining <= 0) { const wx = p ? clamp(p.x, this.arenaLeft + 60, this.arenaRight - 60) : b.cx; this.webs.push({ x: wx, w: 160, life: 6 }); this.emit('effect', 'silk_bind', [wx, this.floorTop - 10], 0); this.emit('web', wx); this._setState('recover', 0.8); }
         break;
+      case 'brood_wind':
+        if(this._stateRemaining<=0){
+          // Selection promised one harmless thrown minion at a fixed target.
+          if(this.broodTarget!==null&&this.broodlings.length<BROOD.maxActive&&this.broodThrows<BROOD.maxThrows){
+            const baby=new RedBroodling(this.world,this,this.broodTarget);this.broodlings.push(baby);this.broodThrows++;
+            baby.on('effect',(kind,at,dir)=>this.emit('effect',kind,at,dir));
+            this.emit('effect','spit',[this.x,this.y+20],this.facing);
+            this.emit('brood_thrown',baby);
+          }
+          this.broodTarget=null;this._setState('brood_recover',1.10);
+        }
+        break;
+      case 'brood_recover': if(this._stateRemaining<=0)this._choose(); break;
       case 'rest': case 'recover': if (this._stateRemaining <= 0) this._choose(); break;
       case 'dying':
         if (this._stateRemaining <= 0) { this._setState('dead'); b.enabled = false; b.layer = 0; this.webs.length = 0; this.reward = { x: b.cx, y: this.floorTop - 40, collected: false, clock: 0 }; this.emit('effect', 'light', [b.cx, this.floorTop - 40], 0); this.emit('defeated'); }
@@ -303,14 +373,29 @@ export class MotherWeaver extends Emitter {
     this._lungeCooldown = Math.max(0, (this._lungeCooldown ?? 0) - dt);
   }
   _choose() {
-    const seq = this.phase2 ? ['crawl', 'web', 'crawl', 'rest'] : ['spin', 'spin', 'descend', 'spin', 'rest'];
-    const next = seq[this._step % seq.length]; this._step++;
+    const seq = this.phase2 ? ['crawl', 'web', 'brood', 'crawl', 'rest'] : ['spin', 'descend', 'brood', 'spin', 'descend', 'spin'];
+    let next = seq[this._step % seq.length]; this._step++;
+    if(next==='brood'){
+      const p=this.findPlayer(),f=this.form;
+      const safe=p&&p.health>0&&this.broodThrows<BROOD.maxThrows&&this.broodlings.length<BROOD.maxActive&&!this._phaseDue&&!(f?.pending>0||f?.flare>0||f?.pulse>0||f?.burst>0||f?.transforming>0)&&this.canThrowBrood();
+      if(safe){
+        const candidates=[p.x-165,p.x+165].map(x=>clamp(x,this.arenaLeft+80,this.arenaRight-80));
+        const target=candidates.sort((a,b)=>Math.abs(b-p.x)-Math.abs(a-p.x))[0];
+        if(Math.abs(target-p.x)>=100){this.broodTarget=target;this.body.vx=0;this._setState('brood_wind',BROOD.tell);return;}
+      }
+      next=this.phase2?'crawl':'spin';
+    }
     if (next === 'spin') this._setState('spin_wind', 0.6);
     else if (next === 'descend') this._setState('descend', 3);
     else if (next === 'crawl') this._setState('crawl', 2.2);
     else if (next === 'web') this._setState('web_wind', 0.5);
     else this._setState('rest', 1.2);
   }
+  stepBroodlings(dt){
+    for(const baby of this.broodlings)baby.step(dt);
+    this.broodlings=this.broodlings.filter(baby=>{if(baby.health>0)return true;baby.dispose();return false;});
+  }
+  clearBrood(){for(const baby of this.broodlings)baby.dispose();this.broodlings=[];this.broodTarget=null;}
   _stepReward(p) { const r = this.reward; if (!r || r.collected || !p || p.health <= 0) return; r.clock++; if (Math.hypot(p.x - r.x, p.y - r.y) < 44) { r.collected = true; p.abilities.glide = true; this.emit('effect', 'light', [r.x, r.y], 0); this.emit('reward'); } }
   receiveHit(damage, source, kind) {
     if (!this.active || this.health <= 0 || damage <= 0 || ['dying', 'dead', 'tear'].includes(this.state)) return false;
@@ -321,7 +406,7 @@ export class MotherWeaver extends Emitter {
     }
     this.health = Math.max(0, this.health - damage); this.hitCount++; this._flashRemaining = 0.1; this._recoil = (source[0] <= this.body.cx ? 1 : -1) * 3;
     this.emit('effect', 'enemy_hit', [this.body.cx, this.body.cy - 10], source[0] <= this.body.cx ? 1 : -1); this.emit('damaged', this.health);
-    if (this.health === 0) { this.body.vx = 0; this.webs.length = 0; this._setState('dying', 2.0); this.emit('effect', 'weaver_death', [this.body.cx, this.body.cy], 0); }
+    if (this.health === 0) { this.body.vx = 0; this.webs.length = 0; this.clearBrood(); this._setState('dying', 2.0); this.emit('effect', 'weaver_death', [this.body.cx, this.body.cy], 0); }
     else if (!this.phase2 && this.health <= this.healthMax / 2 && this.state !== 'tear' && !this._phaseDue) { if (this.attacking) { this._phaseDue = true; this._phaseDueT = 0; } else this._tear(); }
     return true;
   }
@@ -330,10 +415,10 @@ export class MotherWeaver extends Emitter {
    *  bite if she is low; on the floor, a bite if the Shard is near and a lunge if not; each with its own wind-up. */
   riseAttack() {
     const p = this.findPlayer(); if (!p || p.health <= 0 || this.health <= 0 || this.attacking) return; // an attack begun is already its first move
-    if (!this.phase2) { this._setState(this.lowered ? 'bite_wind' : 'spin_wind', this.lowered ? 0.5 : 0.6); return; }
+    if (!this.phase2) { this._setState(this.lowered ? 'linger' : 'spin_wind', this.lowered ? 1.2 : 0.6); return; }
     this.body.vx = 0; this._setState(Math.abs(p.x - this.body.cx) <= 110 ? 'bite_wind' : 'lunge_wind', 0.4);
   }
-  reset() { this._phaseDue = false; this._phaseDueT = 0; const b = this.body; this.health = this.healthMax; this.hitCount = 0; this.phase2 = false; this.active = false; b.enabled = true; b.layer = LAYER.TARGETS; b.cx = this.spawnX; b.cy = this.roofY + 50; b.vx = 0; this.webs.length = 0; this.reward = null; this._step = 0; this.facing = -1; this._setState('roost'); this.emit('damaged', this.health); }
+  reset() { this.clearBrood();this.broodThrows=0;this._phaseDue = false; this._phaseDueT = 0; const b = this.body; this.health = this.healthMax; this.hitCount = 0; this.phase2 = false; this.active = false; b.enabled = true; b.layer = LAYER.TARGETS; b.cx = this.spawnX; b.cy = this.roofY + 50; b.vx = 0; this.webs.length = 0; this.reward = null; this._step = 0; this.facing = -1; this._setState('roost'); this.emit('damaged', this.health); }
   _setState(next, duration = 0) { this._stateRemaining = duration; if (this.state === next) return; this.state = next; this.emit('state_changed', next); }
-  pose() { return { state: this.state, phase2: this.phase2, clock: this._clock, facing: this.facing, flash: this._flashRemaining > 0, recoil: this._recoil, threadTop: this.roofY - this.body.cy, lowered: this.lowered, tell: ['spin_wind', 'bite_wind', 'lunge_wind', 'web_wind'].includes(this.state) ? clamp(1 - this._stateRemaining / 0.5, 0, 1) : 0, dying: this.state === 'dying' ? clamp(1 - this._stateRemaining / 2, 0, 1) : 0, crawling: this.state === 'crawl' ? 1 : 0, health: this.health / this.healthMax }; }
+  pose() { return { state: this.state, phase2: this.phase2, clock: this._clock, facing: this.facing, flash: this._flashRemaining > 0, recoil: this._recoil, threadTop: this.roofY - this.body.cy, lowered: this.lowered, tell: ['spin_wind', 'bite_wind', 'lunge_wind', 'web_wind','brood_wind'].includes(this.state) ? clamp(1 - this._stateRemaining / (this.state==='brood_wind'?BROOD.tell:0.5), 0, 1) : 0, dying: this.state === 'dying' ? clamp(1 - this._stateRemaining / 2, 0, 1) : 0, crawling: this.state === 'crawl' ? 1 : 0, health: this.health / this.healthMax }; }
 }
