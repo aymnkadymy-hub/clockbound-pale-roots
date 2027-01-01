@@ -396,9 +396,9 @@ test('New Game confirmation preserves an older compatible save until explicit ac
 
 test('release entry versions all browser imports and the title settings expose the actual build',()=>{
   const html=readFileSync(new URL('../index.html',import.meta.url),'utf8');
-  assert.match(html,/Version 2\.6\.2/);assert.match(html,/main\.js\?v=2\.6\.2/);assert.match(html,/mobile\.css\?v=2\.6\.2/);
+  assert.match(html,/Version 2\.8/);assert.match(html,/main\.js\?v=2\.8/);assert.match(html,/mobile\.css\?v=2\.8/);
   const map=JSON.parse(html.match(/<script type="importmap" id="release-import-map">([\s\S]*?)<\/script>/)[1]).imports;
-  for(const path of ['./game/scene_clockworks.js','./game/checkpoint_state.js','./game/arena_seal.js','./render/arena_seal_art.js','./audio/synth.js','./audio/director.js','./game/save.js','./touch.js'])assert.equal(map[path],path+'?v=2.6.2');
+  for(const path of ['./game/scene_clockworks.js','./game/checkpoint_state.js','./game/arena_seal.js','./render/arena_seal_art.js','./audio/synth.js','./audio/director.js','./game/save.js','./touch.js'])assert.equal(map[path],path+'?v=2.8');
 });
 
 test('actual boss wake visibly announces sealed arena only while colliders are closed',async()=>{

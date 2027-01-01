@@ -1,14 +1,14 @@
 # Clockbound: Pale Roots
 
-**Mobile edition · V2.6.2**
+**Mobile edition · V2.8**
 
 A gothic 2D metroidvania beneath the ruined kingdom of Zaria. A nameless Shard wakes on cold glass, carrying a broken blade. Follow the pale roots through a world consumed by black silk.
 
-This is the complete original browser adventure, adapted for mobile play: nine regions, five bosses, original story, animation, artwork and procedural soundtrack. V2.6 adds checkpoint and boss-arena rules described below; the original movement, boss attack patterns and world remain intact.
+The complete original browser adventure has nine regions, five bosses, the original story, artwork and procedural soundtrack. V2.8 refines mobile controls, movement, combat and checkpoint rules. No region, clock or enemy has been added.
 
 ## Play now
 
-**[Play now in your browser](https://aymnkadymy-hub.github.io/clockbound-pale-roots/web/?v=2.6.2)**
+**[Play now in your browser](https://aymnkadymy-hub.github.io/clockbound-pale-roots/web/?v=2.8)**
 
 To run the game locally, download or clone the repository, then start a static web server from its root:
 
@@ -44,18 +44,26 @@ New abilities unlock through the original story; their control icons appear as t
 ## Mobile changes
 
 - New Game and Continue, optional settings, and sound on by default. Continue is disabled without a valid save. Browsers that block autoplay start sound after a user gesture.
-- Larger left/right movement buttons, raised and moved inward. Slide, Jump and Sword sit on the right, with Guard above Sword. The mobile Walk button is removed; keyboard and gamepad walking remain available. A nearby NPC shows an E button, with a fixed interaction button as a fallback.
+- Larger, raised movement and combat buttons. Slide, Jump and Sword sit on the right, with Guard above Sword. Near misses within 10 CSS pixels select the nearest eligible visible control. Keyboard and gamepad walking remain available. Nearby NPCs offer an E button.
 - A closer camera during ordinary exploration and combat, widening for boss arenas, the map and the ending.
 - Brief nonverbal NPC interaction sounds, a visible Arena sealed notice and feedback for original ability unlocks and completed boss encounters.
 - Shorter English instructions, clearer save feedback and browser lifecycle safeguards.
 
-The original region order, movement timing, boss attacks, damage and procedural score remain in place. NPC and gate sounds are nonverbal effects, not recorded dialogue or new music.
+The original region order, world maps, ordinary-enemy damage and procedural score remain in place. NPC and gate sounds are nonverbal effects, not recorded dialogue or new music.
+
+## Movement and combat
+
+- The Shard moves 15% faster horizontally and jumps through a faster arc with essentially the same clearance and horizontal range. Boss movement physics are unchanged.
+- Blade damage increases by 15% against bosses only. Blade damage to ordinary enemies, attack timing and boss attack damage remain unchanged.
+- Slide, crawl and low strikes use an articulated pose that follows the original collision height.
+- The Bell-Knight and Valerian gates exclude known safe retreats. The Shattered Vessel closes the gap before ordinary melee instead of striking outside its reach.
 
 ## Checkpoints and boss arenas
 
 - Each clock offers two health restorations per journey. Saving at full health uses no charge; an exhausted clock can still save progress. Each interaction shows remaining healing uses. Retry restores the health and ordinary-enemy defeat state saved at the checkpoint. Version 2 saves remain readable but lack this history.
-- Boss arenas close when the living Shard enters. The gates open on defeat, death or retry. The original boss movement and attacks remain available.
-- The Shard gains one HP at 75%, 50% and 25% remaining boss health, and on defeating the boss, once for each milestone per attempt and capped at maximum HP.
+- Boss arenas close when the living Shard enters. The gates open on defeat, death or retry. Original boss attacks and movement bounds remain; the Shattered Vessel has a pursuit correction.
+- The Shard gains two HP at 75%, 50% and 25% remaining boss health, and on defeating the boss, once per milestone per attempt and capped at maximum HP.
+- Defeating an existing ordinary enemy inside an active sealed arena with the Shard’s sword or chant grants two HP, once per enemy per attempt. No ordinary enemies have been added.
 - Each of the five bosses has its own animated entrance seal and short procedural sound cue. The gate animation never adds an attack or cutscene input lock.
 
 ## Project layout
@@ -84,9 +92,9 @@ Use Node.js 20 or later:
 npm test
 ```
 
-V2.6.2 passed **127 of 127 automated Node.js tests**. Coverage includes checkpoint persistence, all five arena seals and healing milestones, boss entry cues, rendering and the original ending. The V2.5 scoped input-only benchmark recorded eight Bell-Knight wins in eight runs before milestone heals, and one strict input-only Shattered Vessel win. V2.6 matched the V2.5 simulation over 3,000 scripted ticks across the five boss scenes. These are bounded automated results, not a complete human playthrough or proof of every boss being beatable.
+V2.8 passed **140 of 140 automated Node.js tests**. Static reachability checks preserved the 72 previously reachable platforms across nine regions. Scoped input-only boss benchmarks won 8/8 Bell-Knight runs and 7/8 Shattered Vessel runs with earned abilities. These automated checks do not establish a full human playthrough or beatability at every player position.
 
-All release files and the versioned runtime module URLs were checked at a simulated repository subpath. Settings and Pause show version 2.6.2. The versioned Play link helps load the current code without clearing browser saves. Earlier versions were published and tested on a Samsung Galaxy S24 Ultra. Actual V2.6.2 phone playthrough and audible-device verification remain pending.
+All release files and the versioned runtime module URLs were checked at a simulated repository subpath. Settings and Pause show version 2.8. The versioned Play link helps load the current code without clearing browser saves. Earlier versions were published and tested on a Samsung Galaxy S24 Ultra. Actual V2.8 phone playthrough and audible-device verification remain pending.
 
 The source entry is the supported distribution. Optional legacy and bundling tools under `web/tools/` are development utilities, not the live game; the Deno-dependent single-file build is not part of this release.
 

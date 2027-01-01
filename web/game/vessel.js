@@ -200,6 +200,13 @@ export class VesselBoss extends Player {
       if (r() < P.wall) return this._wallVault();
       return this._climb();
     }
+    // A light combo's real capsule and both body widths reach at most
+    // ~69 px center-to-center. Close the gap before choosing a near melee
+    // plan; do not repeatedly swing at an unreachable idle Shard. Preserve
+    // the separate above-target climb and the original attack/tell timings.
+    if(near&&!above&&adx>62)return this._start('approach',[
+      {t:0.50,hold:['toward'],until:()=>Math.abs(this._dx())<=55}
+    ]);
     // a Shard holding its guard in front invites a guard break or a down-thrust over it
     if (near && s.guarding && this.phase >= 2) return r() < 0.5 ? this._start('guardbreak', [tell, { t: 0.12, hold: ['guard'] }, { t: 0.12, hold: ['guard'], tap: ['attack'] }, { t: 0.4 }, { t: 0.3, tap: ['attack'] }, { t: 0.1 }]) /* the follow-up waits out the break's own 0.5 s cooldown, inside the 0.6 s the Shard's guard is broken */ : this._pogo(tell);
     if (near) {

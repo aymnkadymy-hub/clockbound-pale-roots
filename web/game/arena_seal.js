@@ -4,10 +4,11 @@ import {Solid} from '../../engine/core/physics.js';
 export class ArenaSeal {
   constructor(scene){
     this.scene=scene;this.boss=scene.boss;
-    // The Crypts' existing UpperArch is the actual entrance to the combat court.
-    // The boss's AI wander bounds are narrower than the room; don't turn those
-    // into an artificial corner. The east rail meets the existing exterior wall.
-    const authoredDoors={crypts:[3100,4150],theatre:[300,2040]};
+    // Close at the actual combat-side terrain break: Crypts' upper-floor
+    // descent (x3300) and Theatre's Dais-to-apron edge (x1920). The original
+    // boss movement bounds stay unchanged; the old extra ledges were safe
+    // spots the enemies could not reach. The other court borders are intact.
+    const authoredDoors={crypts:[3300,4150],theatre:[300,1920]};
     [this.left,this.right]=authoredDoors[scene.data.id]??[this.boss.arenaLeft,this.boss.arenaRight];
     const p=scene.player,c=p.camera,terrain=scene.data.terrain??[];
     this.top=Math.min(c.limitTop,...terrain.map(t=>t.y-t.h/2))-2048;

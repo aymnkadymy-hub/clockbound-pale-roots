@@ -1,5 +1,17 @@
 # Changes
 
+## Mobile V2.8 (2027-01-01)
+
+- Shard movement and jump speed increased by 15%, preserving essentially the same jump clearance and horizontal range.
+- Blade damage against bosses increased by 15%; ordinary-enemy damage and original attack timing remain unchanged. Existing ordinary-enemy kills inside active sealed arenas grant two HP once per enemy per attempt.
+- Near-miss touch tolerance of 10 CSS pixels selects the nearest eligible visible movement or combat control. Menus, hidden buttons and protected contextual controls remain excluded.
+- Verified 140 automated tests, 72/72 prior route surfaces, and scoped Bell-Knight and Shattered Vessel benchmark wins. Full human playthrough pending.
+
+## Mobile V2.7 (2027-01-01)
+
+- Larger touch controls, articulated low slide and strike poses, corrected Bell-Knight and Valerian gate boundaries, and a Shattered Vessel melee pursuit correction.
+- Two HP at each of the four boss healing milestones, capped at maximum health. No new clocks or enemies.
+
 ## Mobile V2.6.2 (2027-01-01)
 
 - Larger left and right movement buttons, raised and closer to the centre. Mobile Walk is removed; keyboard and gamepad walking remain available.

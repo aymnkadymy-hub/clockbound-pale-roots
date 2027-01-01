@@ -12,6 +12,23 @@ export function placeNpcPrompt(point,rect,obstacles=[],size=48){
   }
   return null;
 }
+// A small CSS-pixel margin for fresh near-misses, not a screen-wide catch.
+// Rank by distance to the actual target rectangle, then its center; stable
+// list order breaks exact ties. One eligible control, never two.
+export const TOUCH_SLOP=10;
+export function nearestTouchTarget(point,candidates,slop=TOUCH_SLOP,clip=null){
+  if(!Number.isFinite(point?.x)||!Number.isFinite(point?.y)||slop<0)return null;
+  if(clip&&(point.x<clip.left||point.x>clip.left+clip.width||point.y<clip.top||point.y>clip.top+clip.height))return null;
+  let best=null;
+  for(const c of candidates){
+    const r=c.rect;if(c.hidden||c.disabled||!r||!(r.width>0&&r.height>0)||!Number.isFinite(r.left)||!Number.isFinite(r.top))continue;
+    const dx=Math.max(r.left-point.x,0,point.x-(r.left+r.width)),dy=Math.max(r.top-point.y,0,point.y-(r.top+r.height));
+    const distance=Math.hypot(dx,dy);if(distance>slop)continue;
+    const center=Math.hypot(point.x-(r.left+r.width/2),point.y-(r.top+r.height/2));
+    if(!best||distance<best.distance-1e-7||(Math.abs(distance-best.distance)<=1e-7&&center<best.center-1e-7))best={target:c.target,distance,center};
+  }
+  return best?.target??null;
+}
 // Semantic, independently captured multi-touch controls. All actions remain the existing input map.
 export function installTouchControls({ setSource, releaseSource, pause, advance, force = false }) {
   const coarse = typeof matchMedia === 'function' && (matchMedia('(pointer: coarse)').matches || matchMedia('(any-pointer: coarse)').matches);
@@ -20,7 +37,7 @@ export function installTouchControls({ setSource, releaseSource, pause, advance,
   const root = document.createElement('nav');
   root.id = 'touch'; root.setAttribute('aria-label', 'Touch game controls');
   const active = new Map();
-  const buttons = new Map();
+  const buttons = new Map(), nearPressers=new Map();
   const group = (className, label) => {
     const node = document.createElement('div'); node.className = className; node.setAttribute('role','group'); node.setAttribute('aria-label',label); root.append(node); return node;
   };
@@ -42,13 +59,17 @@ export function installTouchControls({ setSource, releaseSource, pause, advance,
     b.setAttribute('aria-label',label); b.setAttribute('aria-pressed','false'); b.dataset.action=key;
     const icon = document.createElement('span'); icon.className='touch-icon'; icon.setAttribute('aria-hidden','true'); if(key.startsWith('npc-'))icon.textContent='E';else icon.appendChild(controlIcon(document,key,symbol));
     const word = document.createElement('span'); word.textContent=label; word.className='touch-label'; b.append(icon,word);
-    const hold = (id) => { if (active.has(id)) drop(id); active.set(id,b); setSource(id,actions); sync(b); };
-    b.addEventListener('pointerdown', e => {
-      if (e.button !== 0 && e.pointerType !== 'touch') return;
-      e.preventDefault();
-      hold('touch:' + e.pointerId);
-      try { b.setPointerCapture(e.pointerId); } catch { /* capture can fail if pointer was cancelled */ }
-    });
+    const hold = (id) => { if(root.hidden||b.hidden||b.disabled)return false;if (active.has(id)) drop(id); active.set(id,b); setSource(id,actions); sync(b);return true; };
+    const pressPointer=e=>{
+      if(e.button!==0&&e.pointerType!=='touch')return false;
+      if(!hold('touch:'+e.pointerId))return false;e.preventDefault();
+      try{b.setPointerCapture(e.pointerId);}catch{/* capture can fail if pointer was cancelled */}
+      return true;
+    };
+    b.addEventListener('pointerdown',pressPointer);
+    // Only holdable actions on the thumb clusters are forgiving. The
+    // one-shot Continue/Pause buttons and floating NPC target require direct hits.
+    if(parent===left||parent===right)nearPressers.set(b,pressPointer);
     for (const event of ['pointerup','pointercancel','lostpointercapture']) b.addEventListener(event,e => drop('touch:' + e.pointerId));
     b.addEventListener('keydown',e => { if (e.code==='Space'||e.code==='Enter') {e.preventDefault(); if(!e.repeat)hold('touchkey:'+key);} });
     b.addEventListener('keyup',e => { if(e.code==='Space'||e.code==='Enter'){e.preventDefault();drop('touchkey:'+key);} });
@@ -76,6 +97,37 @@ export function installTouchControls({ setSource, releaseSource, pause, advance,
   option(top,'Pause','Ⅱ',pause);
   const npcFloating=actionButton(root,'npc-floating','Talk','E',['interact']);
   document.body.appendChild(root); document.documentElement.classList.add('touch');
+
+  function interactiveTarget(target){
+    for(let node=target;node;node=node.parentElement??node.parentNode){
+      if(['BUTTON','INPUT','TEXTAREA','SELECT','A','SUMMARY'].includes(node.tagName?.toUpperCase())||node.isContentEditable)return true;
+      if(node===root)break;
+    }
+    return false;
+  }
+  // Document bubbling sees near misses just OUTSIDE a cluster too. The
+  // nearest-rect slop and safe visible rectangle strictly bound what it can
+  // capture; direct button events already own their pointer and are ignored.
+  document.addEventListener?.('pointerdown',e=>{
+    const id='touch:'+e.pointerId;
+    if(root.hidden||document.hidden||e.pointerType!=='touch'||active.has(id)||e.defaultPrevented||interactiveTarget(e.target))return;
+    const point={x:e.clientX,y:e.clientY},rect=root.getBoundingClientRect?.();
+    if(!rect||!(rect.width>0&&rect.height>0))return;
+    // A nearby menu/Map group, floating NPC, or deliberate Continue target
+    // must never be mistaken for a thumb attack. Their direct hits own UI.
+    const protectedButtons=[top,npcFloating,clockButton];
+    if(nearestTouchTarget(point,protectedButtons.map(b=>({target:b,rect:b.getBoundingClientRect?.(),hidden:b.hidden,disabled:b.disabled})),4,rect))return;
+    const candidates=[...nearPressers.keys()].map(b=>({target:b,rect:b.getBoundingClientRect?.(),hidden:b.hidden,disabled:b.disabled}));
+    const target=nearestTouchTarget(point,candidates,TOUCH_SLOP,rect);
+    if(target)nearPressers.get(target)(e);
+  });
+  // Capture normally routes release to the original button. Document-level
+  // idempotent release also clears ownership if capture was refused.
+  // Do not clear on a global lostpointercapture: transferring implicit
+  // touch capture from the stage can emit a lost event for the old target.
+  // The selected button's own listener handles its actual capture loss.
+  for(const event of ['pointerup','pointercancel'])document.addEventListener?.(event,e=>drop('touch:'+e.pointerId));
+
 
   function update(abilities) {
     for (const [b,on] of [[dash,abilities.dash],[chant,abilities.chant],[rewind,abilities.lastSecond]]) {

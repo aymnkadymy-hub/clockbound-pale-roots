@@ -78,15 +78,24 @@ export function tuneEnemy(e) {
 // The Shard in the story regions (owner, 2026-10-15): quicker on its feet and with its blade, half as hard-hitting,
 // and it loses the exchange: an enemy's blow cuts its swing short and keeps it from swinging again for a moment. The
 // clock parry is off (a swing in the last instant of an enemy's tell froze the enemy: "my attack cancels theirs");
-// the guard and its perfect block stay as the timing skill. Jump height and gravity are untouched: the maps' gaps and
-// the ability gates are measured with them. The Godot parity scenes keep the original Shard.
-export const HERO_TUNING = { move: 1.12, accel: 1.3, braking: 1.25, dashCooldown: 0.75, slide: 1.1, slideCooldown: 0.75, backstepCooldown: 0.75, swingTime: 0.7, damage: 0.5, hitLock: 0.35 };
+// The owner requested 15% faster player movement and jump motion. Scale the
+// Shard's vertical launch and acceleration together to preserve jump apex and
+// running-jump reach. The Godot parity scenes and Vessel keep their original values.
+export const HERO_TUNING = { move: 1.12 * 1.15, accel: 1.3 * 1.15, braking: 1.25 * 1.15, walk: 1.15, jumpRate: 1.15, dashCooldown: 0.75, slide: 1.1, slideCooldown: 0.75, backstepCooldown: 0.75, swingTime: 0.7, damage: 0.5, bossBlade: 1.15, hitLock: 0.35 };
 
 /** Apply HERO_TUNING to the scene's own Shard (never to the Vessel, which is built on the same class). */
 export function tuneHero(p, T = HERO_TUNING) {
   p.moveSpeed *= T.move; p.acceleration *= T.accel; p.braking *= T.braking; p.dashCooldown *= T.dashCooldown;
+  p.walkSpeed *= T.walk ?? 1;
+  p.gaitSpeedFactor=T.walk??1;
+  // Faster arcs at the same nominal height: v'=v*k, g'=g*k². The
+  // horizontal wall/dash-jump launch scales with the shorter flight time;
+  // glide and wall slide terminal caps, attack and dash/slide timings stay.
+  const k=T.jumpRate??1;
+  p.jumpVelocity*=k;p.gravity*=k*k;p.maximumFallSpeed*=k;
+  p.wallJumpVy*=k;p.wallJumpVx*=k;p.dashJumpSpeed*=k;p.pogoBounce*=k;
   p.slideSpeed *= T.slide; p.slideCooldown *= T.slideCooldown; p.backstepCooldown *= T.backstepCooldown;
-  p.swingTime = T.swingTime; p.damageScale = T.damage; p.hitAttackLock = T.hitLock;
+  p.swingTime = T.swingTime; p.damageScale = T.damage; p.bossBladeScale=T.bossBlade??1; p.hitAttackLock = T.hitLock;
   if (p.feel) p.feel = { ...p.feel, parry: false };
   p.tuned = true;
   return p;

@@ -34,7 +34,7 @@ const SCENES = { main: MainScene, clockworks: ClockworksStoryScene, crypts: Cryp
 const assetBase = window.CLOCKBOUND_ASSET_BASE ?? '../';
 const store = new SaveStore((() => { try { return window.localStorage; } catch { return null; } })());
 // A new build may read a compatible older save; never delete it on boot.
-const BUILD = window.CLOCKBOUND_BUILD ?? '2.6.2';
+const BUILD = window.CLOCKBOUND_BUILD ?? '2.8';
 const validSave = s => s && Object.hasOwn(SCENES,s.scene) ? s : null;
 let saved = validSave(store.load());
 let resumedSave=false;
@@ -299,7 +299,7 @@ function togglePanel() {
   Object.assign(panel.style, { position: 'fixed', left: '50%', top: '50%', transform: 'translate(-50%,-50%)', width: 'min(34rem, calc(100% - 32px))', boxSizing: 'border-box', padding: '1rem 1.25rem', background: 'rgba(5,9,15,.94)', border: '1px solid #334b58', color: '#e4e9dd', font: '14px/1.6 system-ui, sans-serif', zIndex: 10 });
   const mins = Math.floor(save.stats.ticks / 3600), secs = Math.floor(save.stats.ticks / 60) % 60;
   const region = t(lang, scene.data.overlayTitle ? scene.data.overlayTitle[0] : 'overlay.title1');
-  panel.innerHTML = `<b style="color:#d8b77a">Paused</b> <small>Version 2.6.2</small><br>`
+  panel.innerHTML = `<b style="color:#d8b77a">Paused</b> <small>Version 2.8</small><br>`
     + `Region: ${region} · Anchor: ${save.checkpoint ? t(lang, 'wp.title.' + save.checkpoint) : ('none')}<br>`
     + `Time ${mins}:${String(secs).padStart(2, '0')} · Deaths ${save.stats.deaths} · Kills ${save.stats.kills} · Dash: ${save.abilities.dash ? '✓' : '✗'} · Chant: ${save.abilities.chant ? '✓' : '✗'}<br>`
     + `<label>Save code<br><textarea id="savecode" readonly style="width:100%;height:4.5em;font:11px monospace;background:#0b1118;color:#9fb4bd;border:1px solid #334b58">${encode(save)}</textarea></label>`

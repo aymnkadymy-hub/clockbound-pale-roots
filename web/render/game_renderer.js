@@ -245,6 +245,16 @@ export class GameRenderer {
   heroFrame() {
     const s = this.scene, v = s.visual, p = v.pose();
     p.clock = v.animationClock;
+    if(this.rig==='shard'){
+      if(s.player.isLow){
+        // Physical body height, not animationState, determines the low pose.
+        // Slide-strike can be 'attack' while the actual body is still low.
+        p.lowPose=s.player.isSliding?'slide':'crawl';p.bob=0;p.lean=0;p.squash=1;this.lowRecover=true;
+      }else if(this.lowRecover){
+        if(p.squash>=.96)this.lowRecover=false;
+        else {p.squash=Math.max(.96,p.squash);p.lean=Math.max(-.16,Math.min(.16,p.lean));}
+      }
+    }
     const parts = this.rig === 'classic' ? heroParts(p) : this.rig === 'obsidian' ? heroParts2(p) : this.rig === 'vessel' ? heroParts3(p) : this.rig === 'mended' ? heroParts4(p) : heroParts5(p);
     const silk = s.player.silkRemaining > 0 ? `<g id="silk">${silkStrandsMarkup(v.animationClock)}</g>` : s.player._gliding ? `<g id="glide">${glideMarkup(1, v.animationClock)}</g>` : '';
     const html = `<g id="cape">${parts.cape}</g><g id="leg-back">${parts.legBack}</g><g id="leg-front">${parts.legFront}</g><g id="torso">${parts.torso}</g><g id="hood">${parts.hood}</g><g id="mask">${parts.mask}</g><g id="arm">${parts.arm}</g>${parts.sweep}${parts.weapon}${silk}`;

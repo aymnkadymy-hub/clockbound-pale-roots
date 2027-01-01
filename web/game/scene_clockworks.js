@@ -71,6 +71,7 @@ export class RegionScene extends Scene {
       b.on('landed', (shake) => { if(b.type==='bellknight'&&b.state==='stunned')this.arenaSeal?.noteEntryImpact(); if (this.player.cameraShakeEnabled) this.player._cameraShake = Math.max(this.player._cameraShake, shake); });
       b.on('triggered', () => { this.arenaSeal?.tryClose();this.bossMilestones?.arm();this.hud.focusOn(b); this.hud.showMessage(this.messages.bossIntro ?? 'crypt.msg.boss_intro', 6); });
       b.on('damaged',()=>this.bossMilestones?.damaged());
+      this.player.on('enemy_defeated_by_player',enemy=>this.bossMilestones?.ordinaryDefeated(enemy));
       b.on('phase', (n) => this.hud.showMessage(n === 3 && this.messages.bossPhase3 ? this.messages.bossPhase3 : this.messages.bossPhase ?? 'crypt.msg.boss_phase', 5));
       b.on('defeated', () => { this.arenaSeal?.open();this.bossMilestones?.defeated();this.stats.kills++; this.hud.showMessage(this.messages.bossDead ?? 'crypt.msg.boss_dead', 6); }); // a boss counts among the journey's kills
       b.on('first_light', () => this.hud.showMessage(this.messages.firstLight ?? 'crypt.msg.first_light', 9));

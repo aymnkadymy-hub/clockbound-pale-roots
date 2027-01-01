@@ -58,6 +58,8 @@ export function heroParts5(p = {}) {
   const P = PALETTE5;
   const speed = p.speedRatio ?? 0, flutter = p.flutter ?? 0, clock = p.clock ?? 0;
   const state = p.state ?? 'idle';
+  const low=p.lowPose==='slide'||p.lowPose==='crawl';
+  const lowShoulder=[3.72,5.87];
   const lift = (p.lift ?? 0) + (state === 'glide' ? 12 : 0);
   const hurt = state === 'hurt', dead = state === 'dead';
 
@@ -82,8 +84,18 @@ export function heroParts5(p = {}) {
   const leg = (hip, knee, foot, front) => polyline([hip, knee, foot], P.INK, 6.4) + polyline([hip, knee, foot], front ? P.CLOTH : P.CLOTH_D, 4.4)
     + path(wraps(knee, foot, 1) + wraps(hip, knee, 1), front ? P.WRAP : P.CLOTH_S, 0.8)
     + poly([[foot[0] - 2.5, foot[1] - 2.5], [foot[0] + 6.5, foot[1] + 0.5], [foot[0] + 1, foot[1] + 1.2], [foot[0] - 3, foot[1] + 1.2]], front ? P.SCARF_D : P.CLOTH_S);
-  const legBack = leg(LG.backHip, LG.backKnee, LG.backFoot, false);
-  const legFront = leg(LG.frontHip, LG.frontKnee, LG.frontFoot, true);
+  let legBack = leg(LG.backHip, LG.backKnee, LG.backFoot, false);
+  let legFront = leg(LG.frontHip, LG.frontKnee, LG.frontFoot, true);
+  if(low){
+    // Real articulated low posture: two boots meet the 13px floor; the rear
+    // leg folds and the leading leg braces. No whole-body y-axis compression.
+    const stride=p.lowPose==='crawl'?(p.stride??0)*2.5:0;
+    const lowLeg=(hip,knee,foot,front)=>polyline([hip,knee,foot],P.INK,5.6)+polyline([hip,knee,foot],front?P.CLOTH:P.CLOTH_D,3.8)
+      +path(wraps(knee,foot,1)+wraps(hip,knee,1),P.WRAP,.8)
+      +poly([[foot[0]-3,foot[1]-1],[foot[0]+6,foot[1]+2.4],[foot[0]-3,13]],front?P.SCARF_D:P.CLOTH_S);
+    legBack=lowLeg([-12,5],[-20,0],[-23-stride,10.2],false);
+    legFront=lowLeg([-9,6],[0,2],[8+stride,10.2],true);
+  }
 
   // torso: a small bandaged body, a gold belt, a skirt of torn strips, the mended crack over the heart
   let torso = poly([[-6, -7], [6, -8], [7, 1], [5, 7.5], [-4, 7.5], [-6, 1]], P.CLOTH_D) + poly([[-4, -6], [5, -7], [6, 1], [4, 6.5], [-2, 6.5], [-4, 1]], P.CLOTH);
@@ -93,7 +105,7 @@ export function heroParts5(p = {}) {
   torso += path(heart, P.HALO, hurt ? 3.8 : 2.6, ' stroke-opacity="0.5"') + path(heart, P.GLOW, 0.9);
 
   // the amber scarf wrapped at the neck, a ball joint at the near shoulder
-  const hood = poly([[-5, -11], [5, -12], [6.5, -7.5], [2, -5.5], [-3, -5.5], [-6, -8]], P.SCARF) + path('M-4,-9L5,-10M-3,-7L4,-8', P.SCARF_D, 0.8)
+  let hood = poly([[-5, -11], [5, -12], [6.5, -7.5], [2, -5.5], [-3, -5.5], [-6, -8]], P.SCARF) + path('M-4,-9L5,-10M-3,-7L4,-8', P.SCARF_D, 0.8)
     + path('M-3,-11.5L4,-12', P.SCARF_L, 0.7) + circle(SHOULDER, 2.5, P.CLOTH_M);
 
   // the head: a porcelain-pale crystal mask with one dark eye and a glint, three shards swept back, gold in the cracks
@@ -120,6 +132,7 @@ export function heroParts5(p = {}) {
     else if (hurt) { angle = -0.85; wrist = [8, -3]; }
     else if (dead) angle = 0.15;
   }
+  if(low&&p.weaponAngle===undefined){wrist=[16,1];angle=-0.13;}
   // on the floor, a resting dagger never sinks into it (through the frame's bob, lean and squash)
   if (p.weaponAngle === undefined && ['idle', 'walk', 'run', 'slide', 'crouch', 'crawl', 'guard'].includes(state)) {
     const lean = p.lean ?? 0, sq = p.squash ?? 1, sL = Math.sin(lean), cL = Math.cos(lean);
@@ -127,10 +140,11 @@ export function heroParts5(p = {}) {
     const m = ((p.floor ?? 26) - 2 - base) / (BLADE_REACH5 * k);
     if (m < 1) angle = Math.min(angle, Math.asin(Math.max(-1, m)) - d);
   }
-  const elbow = elbowFor(SHOULDER, wrist);
+  const shoulder=low?lowShoulder:SHOULDER;
+  const elbow = elbowFor(shoulder, wrist);if(low)elbow[1]=Math.max(-10,Math.min(10,elbow[1]));
   // past its reach (the thrust, the guard break) the arm stretches, and thins as it does, the way a smear keeps its volume
-  const thin = Math.sqrt(Math.min(1, (UPPER + FORE) / (Math.hypot(wrist[0] - SHOULDER[0], wrist[1] - SHOULDER[1]) || 1)));
-  const arm = polyline([SHOULDER, elbow, wrist], P.INK, 5.2 * thin) + polyline([SHOULDER, elbow, wrist], P.CLOTH, 3.4 * thin) + path(wraps(elbow, wrist, 1), P.WRAP, 0.7) + circle(wrist, 2.1, P.CLOTH_M);
+  const thin = Math.sqrt(Math.min(1, (UPPER + FORE) / (Math.hypot(wrist[0] - shoulder[0], wrist[1] - shoulder[1]) || 1)));
+  let arm = polyline([shoulder, elbow, wrist], P.INK, 5.2 * thin) + polyline([shoulder, elbow, wrist], P.CLOTH, 3.4 * thin) + path(wraps(elbow, wrist, 1), P.WRAP, 0.7) + circle(wrist, 2.1, P.CLOTH_M);
   let sweep = '';
   if (p.sweep) {
     const turn = (p.variant ?? 0) % 2 === 0 ? 1 : -1;
@@ -138,7 +152,7 @@ export function heroParts5(p = {}) {
     sweep = arc(wrist, 38, s0, e0, 'rgba(255,201,74,0.28)', 5) + arc(wrist, 39, s0 + 0.06, e0, 'rgba(255,240,200,0.9)', 1.3);
   }
   const R = BLADE_REACH5;
-  const weapon = `<g id="weapon" transform="translate(${f(wrist[0])},${f(wrist[1])}) rotate(${f(angle * 180 / Math.PI)})">`
+  let weapon = `<g id="weapon" transform="translate(${f(wrist[0])},${f(wrist[1])}) rotate(${f(angle * 180 / Math.PI)})">`
     + line([-5, 0], [2, 0], P.GOLD_D, 2.3) + circle([-5, 0], 1.7, P.GOLD)
     + poly([[2.5, -4.5], [4.5, -5], [5.5, 0], [4.5, 5], [2.5, 4.5]], P.GOLD) // the gold guard
     + poly([[5.5, -1.8], [14, -2.3], [23, -2.6], [31, -2.1], [36.5, -1.2], [R, 0], [35.5, 1.1], [29, 2], [21, 2.3], [13, 2.1], [5.5, 1.8]], P.INK)
@@ -149,6 +163,25 @@ export function heroParts5(p = {}) {
   // hit: pale chips of the mask fly off; dead: they lie at its feet
   if (hurt) mask += [[-11, -24, 0.4], [12, -20, 1.8], [-9, -12, 2.5]].map(([x, y, a]) => poly([[x, y], [x + Math.cos(a) * 4, y + Math.sin(a) * 4], [x + Math.cos(a + 2) * 2.5, y + Math.sin(a + 2) * 2.5]], P.MASK)).join('');
   if (dead) torso += [[-9, 26], [-1, 27], [7, 26]].map(([x, y], i) => poly([[x, y], [x + 4, y - 2.5 - i], [x + 7, y]], P.MASK_M)).join('');
+  if(low){
+    // The original torso, scarf wrap, and porcelain head preserve proportions
+    // as separate articulated parts, swung nearly horizontal under the slab.
+    const rotated=part=>`<g data-low-articulation="true" transform="translate(-2 3) rotate(78)">${part}</g>`;
+    torso=rotated(torso);hood=rotated(hood);mask=rotated(mask);
+    const wave=Math.sin(clock*13)*1.2,tail=-29-speed*7;
+    cape=poly([[8,0],[-1,-5],[tail,-7+wave],[tail-5,0],[tail+1,5+wave],[-8,8],[2,4]],P.CLOAK_D)
+      +poly([[6,-1],[-4,-3],[tail+2,-5+wave],[tail-1,-1],[tail+7,3+wave],[-5,5]],P.CLOAK)
+      +poly([[11,-2],[6,2],[-11,-5],[-24,-8+wave],[-19,-1],[3,4]],P.SCARF_D)
+      +poly([[9,-2],[3,0],[-17,-3],[-24,-6+wave],[-16,1],[4,3]],P.SCARF)
+      +circle([-5,2],3.3,P.GOLD_D)+circle([-5,2],2.5,P.GOLD)+circle([-5,2],.8,P.GLOW)
+      +path('M-6,3L-13,6L-21,5',P.GOLD_D,1.1)+poly([[-21,3.8],[-19,5],[-21,7],[-23,5]],P.GOLD);
+    // Attack wrist and angle are the original physical sweep. A visual floor
+    // clip only hides portions of the blade below the solid ground; no sweep
+    // capsule, damage or attack timing is modified.
+    const clip='<defs><clipPath id="shard-low-body-floor"><rect x="-100" y="-100" width="200" height="113"/></clipPath></defs>';
+    const aboveFloor=part=>`<g clip-path="url(#shard-low-body-floor)">${part}</g>`;
+    arm=aboveFloor(arm);sweep=aboveFloor(sweep);weapon=clip+aboveFloor(weapon);
+  }
   return { cape, legBack, legFront, torso, hood, mask, arm, sweep, weapon };
 }
 

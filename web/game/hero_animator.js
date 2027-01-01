@@ -31,7 +31,7 @@ export class HeroAnimator {
       this.animationClock += dt;
       // the gait advances with the ground actually covered (not a fixed 150 px per cycle), and only on
       // the floor: a planted foot then moves back at exactly the ground speed and never skates
-      if (b.onFloor) this._gaitPhase += this._face * b.vx * dt * Math.PI * 2 / gaitParams(this._speedRatio).cycle;
+      if (b.onFloor) this._gaitPhase += this._face * b.vx * dt * Math.PI * 2 / gaitParams(this._speedRatio,p.gaitSpeedFactor??1).cycle;
       const airborne = !b.onFloor;
       if (this._wasAirborne && !airborne) this._landingRemaining = 0.13;
       this._wasAirborne = airborne;
@@ -73,7 +73,7 @@ export class HeroAnimator {
   pose() {
     const s = this.currentState, airborne = s === 'jump' || s === 'fall' || s === 'wallslide' || s === 'glide';
     return {
-      state: s, stride: Math.sin(this._gaitPhase) * this._speedRatio, speedRatio: this._speedRatio, gait: this._gaitPhase, floor: this.player.body.hh,
+      state: s, stride: Math.sin(this._gaitPhase) * this._speedRatio, speedRatio: this._speedRatio, gaitSpeedFactor:this.player.gaitSpeedFactor??1, gait: this._gaitPhase, floor: this.player.body.hh,
       lift: this._capeLift, flutter: Math.sin(this.animationClock * 5) * 1.3, airborne, airBlend: this._airBlend,
       weaponAngle: s === 'attack' ? this.weaponAngle : undefined, wrist: s === 'attack' ? this.weaponWrist : undefined,
       sweep: s === 'attack' && this.weaponPhase === 'active', variant: this._attackVariant,

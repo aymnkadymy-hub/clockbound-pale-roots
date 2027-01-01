@@ -134,7 +134,11 @@ export class Scene {
           const o = c.owner;
           if (!o || q.hits.has(o) || typeof o.receiveHit !== 'function' || !o.groups?.has('enemies')) continue;
           q.hits.add(o);
-          if (o.receiveHit(q.damage ?? 1, [ox, oy], 'chant') !== false) this.effects.burst([c.cx, c.cy], 'hit', q.vx > 0 ? 1 : -1);
+          const before=o.health;
+          if (o.receiveHit(q.damage ?? 1, [ox, oy], 'chant') !== false) {
+            this.effects.burst([c.cx, c.cy], 'hit', q.vx > 0 ? 1 : -1);
+            if(q.owner===p&&before>0&&o.health<=0)p.emit('enemy_defeated_by_player',o);
+          }
         }
         // the Shard's chant and a dark wave meet and cancel
         for (const w of this.projectiles) if (w.kind === 'wave' && w.life > 0 && Math.hypot(w.x - q.x, w.y - q.y) < q.radius + w.radius) { w.life = 0; gone = true; this.effects.burst([w.x, w.y], 'glass_shatter', 0); this.events.emit('effect', 'parry', [w.x, w.y], 0); }

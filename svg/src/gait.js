@@ -22,12 +22,16 @@ const lerp = (a, b, t) => a + (b - a) * t;
 export const GAIT = { walkRatio: 110 / 280, walkA: 11, runA: 13, walkBeta: 0.62, runBeta: 0.5, settle: 0.22, liftPerA: 0.5 };
 
 /** Stride for a speed ratio (0..1): A, beta, and the ground covered in one full cycle (both steps). */
-export function gaitParams(speedRatio) {
+export function gaitParams(speedRatio, speedFactor=1) {
   const s = clamp(speedRatio, 0, 1);
   const u = clamp((s - GAIT.walkRatio) / (1 - GAIT.walkRatio), 0, 1);
   const settle = Math.min(1, s / GAIT.settle); // the stride shrinks to nothing as the Shard stops
-  const A = lerp(GAIT.walkA, GAIT.runA, u) * settle;
-  const beta = lerp(GAIT.walkBeta, GAIT.runBeta, u);
+  // Keep a natural planted stride at the owner's faster story run. A
+  // modestly longer run step and shorter stance share accommodate the extra
+  // speed without turning the animation into a frantic foot shuffle.
+  const extra=Math.max(0,Math.min(.15,speedFactor-1));
+  const A = lerp(GAIT.walkA, GAIT.runA*(1+extra*.52), u) * settle;
+  const beta = lerp(GAIT.walkBeta, GAIT.runBeta-extra*.16, u);
   return { A, beta, settle, cycle: Math.max(1e-6, (2 * A) / beta) };
 }
 
@@ -68,7 +72,7 @@ export function legs(p, rig) {
   if (state === 'run') {
     // a rig with shorter legs takes shorter strides (rig.stride, 1 = the shared gait): the stride and the lift scale
     // down, and the phase runs 1/stride times faster, so a planted foot still moves back at exactly the ground speed
-    const k = rig.stride ?? 1, g0 = gaitParams(p.speedRatio ?? 0), g = { ...g0, A: g0.A * k }, lift = g.A * GAIT.liftPerA * (rig.lift ?? 1);
+    const k = rig.stride ?? 1, g0 = gaitParams(p.speedRatio ?? 0,p.gaitSpeedFactor??1), g = { ...g0, A: g0.A * k }, lift = g.A * GAIT.liftPerA * (rig.lift ?? 1);
     const phase = (p.gait ?? Math.asin(clamp((p.stride ?? 0) / Math.max(p.speedRatio ?? 1, 0.01), -1, 1))) / (p.gait === undefined ? 1 : k); // a still pose (cast sheets) gives only the stride
     const t = (((phase / (2 * Math.PI)) % 1) + 1) % 1;
     const fb = footAt(t, g.A, g.beta, lift), ff = footAt((t + 0.5) % 1, g.A, g.beta, lift);

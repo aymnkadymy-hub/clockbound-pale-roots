@@ -136,4 +136,12 @@ html.touch .touch-left{bottom:calc(clamp(10px,calc(var(--view-height)*.035),16px
 /* Owner feedback: move the left thumb cluster slightly inward as well as up. */
 html.touch .touch-left{left:calc(5px + clamp(10px,calc(var(--view-height)*.035),16px))}
 /* Two dedicated movement targets: larger than the combat cluster, same icon ratio and safe insets. */
-html.touch .touch-left{--button:clamp(53px,calc(var(--view-height)*.149),62px);--main:clamp(54px,calc(var(--view-height)*.151),62px)}
+html.touch .touch-left{--button:clamp(54px,calc(var(--view-height)*.161),66px);--main:clamp(55px,calc(var(--view-height)*.164),67px)}
+/* Owner feedback: right-side action targets now match the larger movement controls. */
+html.touch .touch-right{
+  --button:clamp(54px,calc(var(--view-height)*.161),66px);
+  --main:clamp(56px,calc(var(--view-height)*.164),67px);
+  bottom:calc(clamp(10px,calc(var(--view-height)*.035),16px) + clamp(3px,calc((var(--view-height) - 253px)*.032 + 3px),8px))
+}
+/* Gameplay near-miss pointer starts on the SVG as well as the controls. */
+html.touch #stage{touch-action:none}

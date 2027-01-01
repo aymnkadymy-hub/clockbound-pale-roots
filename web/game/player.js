@@ -454,7 +454,11 @@ export class Player extends Emitter {
       if (this._hitIds.has(owner)) continue;
       if (this.world.segmentBlocked(this.body.cx, this.body.cy, target.cx, target.cy, LAYER.WORLD)) continue;
       this._hitIds.add(owner);
-      const damage = (this.swingDamage + this.empowered) * this.damageScale; // half as hard-hitting in the story regions
+      // Owner request: only the actual boss-target blade hit gains 15%.
+      // Ordinary enemies, chant projectiles, boss-owned attacks and all
+      // timing/geometry remain exactly on the original damage path.
+      const damage = (this.swingDamage + this.empowered) * this.damageScale * (owner.groups.has('boss')?(this.bossBladeScale??1):1);
+      const before=owner.health;
       const accepted = owner.receiveHit(damage, [this.body.cx, this.body.cy], this.swingVariant === SWING.FINISHER ? 'finisher' : this.swingVariant === SWING.POGO ? 'pogo' : this.swingVariant === SWING.BREAK ? 'guardbreak' : this.swingVariant === SWING.SLIDE ? 'slide' : undefined);
       if (accepted !== false) {
         this.empowered = 0;
@@ -462,6 +466,7 @@ export class Player extends Emitter {
         if (finishing && this._cameraShakeEnabled) this._cameraShake = 1.8;
         this.emit('effect', 'hit', [lerp(target.cx, x, 0.5), lerp(target.cy, y, 0.5)], this._attackFacing);
         this.emit('attack_connected', owner);
+        if(before>0&&owner.health<=0)this.emit('enemy_defeated_by_player',owner);
         if (this.feel?.hitRefresh) this.dashCooldownRemaining = Math.min(this.dashCooldownRemaining, 0.18);
         if (this.swingVariant === SWING.FINISHER && owner.body && owner.body.mask && !owner.groups.has('boss') && !owner.superArmor) owner.body.vx = this._attackFacing * this.finisherKnockback; // the heavy blow sends them skidding
         if (this.swingVariant === SWING.POGO) {

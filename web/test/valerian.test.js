@@ -61,7 +61,7 @@ test('Valerian and the Crystal Theatre', () => {
   s = new TheatreScene(); b = s.boss; p = s.player;
   trigger(s); settle(s, 1690, 634, 1);
   p.tryAttack(); s.frames(14);
-  check(Math.abs(b.health - (b.healthMax - p.damageScale)) < 1e-9, 'The blade reaches him at the organ');
+  check(Math.abs(b.health - (b.healthMax - p.damageScale * p.bossBladeScale)) < 1e-9, 'The blade reaches him at the organ');
 
   // --- phase 2: the organ breaks
   s = new TheatreScene(); b = s.boss; p = s.player;
@@ -80,7 +80,7 @@ test('Valerian and the Crystal Theatre', () => {
   b._attacks = 2;
   check(waitState(b, s, 'slash', 30) && waitState(b, s, 'rest', 40), 'He swings; every third attack leaves him resting');
   const before = b.health; p.tryAttack(); s.frames(12);
-  check(Math.abs(b.health - (before - p.damageScale)) < 1e-9, 'He is punished during the rest');
+  check(Math.abs(b.health - (before - p.damageScale * p.bossBladeScale)) < 1e-9, 'He is punished during the rest');
   // lunge
   s = new TheatreScene(); b = s.boss; p = s.player;
   trigger(s); b.health = 13; settle(s, 1690, 634, 1); b.receiveHit(1, [p.x, p.y]); s.frames(Math.round(1.4 / s.dt) + 2);
