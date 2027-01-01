@@ -24,5 +24,5 @@ export function controlIcon(doc,key,fallback='') {
   svg.appendChild(path);return svg;
 }
 export const LEGEND=[
-  ['left','Left'],['right','Right'],['walk','Walk'],['guard','Guard'],['slide','Slide'],['blade','Blade'],['jump','Jump'],['interact','Interact'],['map','Hold Map'],['pause','Pause'],['dash','Dash (unlock)'],['chant','Chant (unlock)'],['rewind','Rewind (unlock)']
+  ['left','Left'],['right','Right'],['guard','Guard'],['slide','Slide'],['blade','Blade'],['jump','Jump'],['interact','Interact'],['map','Hold Map'],['pause','Pause'],['dash','Dash (unlock)'],['chant','Chant (unlock)'],['rewind','Rewind (unlock)']
 ];

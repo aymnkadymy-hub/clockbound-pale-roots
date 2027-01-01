@@ -16,9 +16,9 @@ h1{font:normal clamp(34px,7vw,61px)/.94 Georgia,serif;color:#f1e7d1;margin:8px 0
 .touch-left{left:5px}.touch-right{right:5px}
 .touch-button,.touch-option{display:flex;flex-direction:column;align-items:center;justify-content:center;color:#f3ebdb;background:#101c28da;border:1px solid #b29867;border-radius:9px;min-width:44px;min-height:44px;width:var(--button);height:var(--button);pointer-events:auto;touch-action:none;box-shadow:0 2px 8px #000a;padding:2px;line-height:1}
 .touch-button.held,.touch-option:active{background:#d8b77a;color:#080e16;border-color:#fff2c0}.touch-icon{font-size:clamp(17px,3.4vmin,25px);font-weight:650}.touch-label{font-size:clamp(9px,1.6vmin,11px);margin-top:3px;letter-spacing:.01em;font-weight:650}.touch-primary{height:var(--main);border-width:2px}
-.touch-left [data-action=left]{grid-column:1;grid-row:2}.touch-left [data-action=right]{grid-column:2;grid-row:2}
-.touch-right [data-action=dash]{grid-row:2;grid-column:1}.touch-right [data-action=guard]{grid-row:2;grid-column:2}.touch-right [data-action=chant]{grid-row:2;grid-column:3}.touch-right [data-action=interact]{grid-row:1;grid-column:2}
-.touch-right [data-action=rewind]{grid-row:1;grid-column:1}.touch-right [data-action=slide]{grid-row:3;grid-column:1}.touch-right [data-action=attack]{grid-row:3;grid-column:2}.touch-right [data-action=jump]{grid-row:3;grid-column:3}.touch-right [data-action=restart]{grid-row:3;grid-column:3}
+.touch-left [data-action=left]{grid-column:1;grid-row:1}.touch-left [data-action=right]{grid-column:2;grid-row:1}
+.touch-right [data-action=dash]{grid-row:2;grid-column:1}.touch-right [data-action=guard]{grid-row:2;grid-column:3}.touch-right [data-action=chant]{grid-row:2;grid-column:2}.touch-right [data-action=interact]{grid-row:1;grid-column:2}
+.touch-right [data-action=rewind]{grid-row:1;grid-column:1}.touch-right [data-action=slide]{grid-row:3;grid-column:1}.touch-right [data-action=attack]{grid-row:3;grid-column:3}.touch-right [data-action=jump]{grid-row:3;grid-column:2}.touch-right [data-action=restart]{grid-row:3;grid-column:3}
 .touch-top{position:absolute;top:5px;right:5px;display:flex;align-items:center;gap:5px;--button:48px}
 .touch-option{font-size:9px;gap:3px}.touch-option span[aria-hidden=true]{font-size:18px}.touch-option-label{font-size:9px;line-height:1.1}.touch-option[aria-pressed=false]{opacity:.7}
 #rotate{display:none}#savepanel{max-height:calc(100% - var(--safe-top) - var(--safe-bottom) - 16px);overflow:auto;scrollbar-width:thin}#savepanel button{min-height:44px}
@@ -109,7 +109,7 @@ h1{font:normal clamp(34px,7vw,61px)/.94 Georgia,serif;color:#f1e7d1;margin:8px 0
 }
 
 /* Physical-play correction: raised, slightly larger independent thumb controls.
-   Slide | Blade | Jump; Guard directly above Blade. Sizes follow visible height. */
+   Slide | Jump | Blade; Guard directly above Blade. Sizes follow visible height. */
 html.touch .touch-cluster{
   --button:clamp(48px,calc(var(--view-height)*.134),55px);
   --main:clamp(50px,calc(var(--view-height)*.139),57px);
@@ -118,7 +118,6 @@ html.touch .touch-cluster{
   align-items:center
 }
 .touch-left{grid-template-columns:repeat(2,var(--button))}
-.touch-left [data-action=walk]{grid-row:1;grid-column:1}
 
 .touch-right [data-action=npc-fixed]{grid-row:1;grid-column:2}
 .touch-button[data-action=npc-floating]{position:absolute;transform:translate(-50%,-50%);width:48px;height:48px;z-index:2}
@@ -126,3 +125,15 @@ html.touch .touch-cluster{
 .touch-button[data-action=npc-floating] .touch-icon,.touch-button[data-action=npc-fixed] .touch-icon{font:700 24px/1 system-ui,sans-serif}
 
 html.touch .touch-top{--button:clamp(48px,calc(var(--view-height)*.132),54px)}
+
+/* Explicit start choices; unavailable Continue is visibly disabled. */
+#continue{min-height:54px;width:clamp(150px,36vw,220px);font-size:19px;border-radius:7px;letter-spacing:.02em;background:transparent;color:#e4e9dd;border:1px solid #d8b77a;font-weight:700;padding:9px 20px}#continue:disabled{opacity:.36;cursor:not-allowed;border-color:#75818a;color:#a9b1b4}#legacy-save-notice{font-size:11px;color:#b3c0c3;margin:8px 0 0}#legacy-save-notice[hidden]{display:none}@media(max-height:340px){#continue{min-height:46px;width:152px;font-size:16px}}
+
+.game-version{color:#b3c0c3;font-size:11px}#arena-notice{position:fixed;top:calc(env(safe-area-inset-top) + 14%);left:50%;transform:translateX(-50%);font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:#e9d3a0;background:#0b1018c9;border:1px solid #a88e5d;padding:5px 12px;border-radius:20px;z-index:4;pointer-events:none;margin:0}#arena-notice[hidden]{display:none}
+
+/* Owner feedback: lift only left movement/Walk cluster, preserving right-hand combinations. */
+html.touch .touch-left{bottom:calc(clamp(10px,calc(var(--view-height)*.035),16px) + clamp(10px,calc(var(--view-height)*.04),18px))}
+/* Owner feedback: move the left thumb cluster slightly inward as well as up. */
+html.touch .touch-left{left:calc(5px + clamp(10px,calc(var(--view-height)*.035),16px))}
+/* Two dedicated movement targets: larger than the combat cluster, same icon ratio and safe insets. */
+html.touch .touch-left{--button:clamp(53px,calc(var(--view-height)*.149),62px);--main:clamp(54px,calc(var(--view-height)*.151),62px)}

@@ -51,6 +51,7 @@ export function arenaSealMarkup(seal,theme,tick,dt,{reduced=false}={}){
   }
   for(const [i,x] of [seal.left,seal.right].entries()){
     out+=`<g data-arena-seal="closed" data-gate-theme="${motif}" transform="translate(${f(x)} 0)">
+      <path data-gate-trim="decorative" d="M${-half-6},${top}V${bottom} M${half+6},${top}V${bottom}" stroke="${rim}" stroke-width="5" stroke-opacity=".8"/>
       <rect x="${-half}" y="${top}" width="${seal.width}" height="${bottom-top}" fill="${iron}" stroke="${rim}" stroke-width="1.5"/>
       <rect x="${-half}" y="${top}" width="${seal.width}" height="${bottom-top}" fill="url(#${id})" opacity=".85"/>
       <path d="M${-half+3},${top}V${bottom} M${half-3},${top}V${bottom}" stroke="${rim}" stroke-width="3" stroke-opacity=".8"/>

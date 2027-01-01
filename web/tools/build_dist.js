@@ -11,8 +11,9 @@ execFileSync('deno', ['bundle','--quiet','-o',dist+'clockbound.bundle.js',root+'
 const bundle = readFileSync(dist+'clockbound.bundle.js','utf8').replace(/<\/script/gi,'<\\/script');
 const css = readFileSync(root+'web/mobile.css','utf8');
 let html = readFileSync(root+'web/index.html','utf8');
-html = html.replace('<link rel="stylesheet" href="./mobile.css">',()=>'<style>'+css+'</style>')
-  .replace('<script type="module" src="./main.js"></script>',()=>'<script>window.CLOCKBOUND_ASSET_BASE="./";</script>\n<script type="module">'+bundle+'</script>');
+html = html.replace(/<script type="importmap" id="release-import-map">[\s\S]*?<\/script>/,'')
+  .replace(/<link rel="stylesheet" href=".\/mobile\.css(?:\?[^"]*)?">/,()=>'<style>'+css+'</style>')
+  .replace(/<script type="module" src=".\/main\.js(?:\?[^"]*)?"><\/script>/,()=>'<script>window.CLOCKBOUND_ASSET_BASE="./";</script>\n<script type="module">'+bundle+'</script>');
 for (const name of readdirSync(root+'assets/clockworks')) if (name.endsWith('.png')) copyFileSync(root+'assets/clockworks/'+name,dist+'assets/clockworks/'+name);
 writeFileSync(dist+'index.html',html);
 writeFileSync(root+'play-mobile.html',html);

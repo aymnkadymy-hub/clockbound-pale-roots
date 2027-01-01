@@ -28,7 +28,7 @@ class Document extends MiniDocument {
 }
 test('actual mobile bootstrap waits for Play, routes touch, pauses and resumes original ticks', async ()=>{
   const doc=new Document();
-  for(const id of ['stage','stats','help','start','start-sound','mobile-message','save-warning']){doc.ids[id]=new Element(id.startsWith('start')?'button':'div');doc.body.appendChild(doc.ids[id]);}
+  for(const id of ['stage','stats','help','start','continue','legacy-save-notice','start-sound','mobile-message','save-warning']){doc.ids[id]=new Element(id.startsWith('start')?'button':'div');doc.body.appendChild(doc.ids[id]);}
   const win=new Element('window');win.CLOCKBOUND_QUERY='?touch=1&lang=ar';win.localStorage=null;
   globalThis.window=win;globalThis.document=doc;globalThis.matchMedia=()=>({matches:false});
   let frame;globalThis.requestAnimationFrame=cb=>{frame=cb;};
@@ -36,7 +36,7 @@ test('actual mobile bootstrap waits for Play, routes touch, pauses and resumes o
   const scene=win.clockbound.scene,initial=scene.tickCount;
   let now=performance.now();
   frame(now+=100);assert.equal(scene.tickCount,initial);assert.equal(win.clockbound.renderer.lang,'en-touch');
-  assert.equal(doc.ids.start.textContent,'Play');assert.equal(doc.ids['start-sound'].checked,true);
+  assert.equal(doc.ids.start.textContent,'New Game');assert.equal(doc.ids['start-sound'].checked,true);
   doc.ids['start-sound'].checked=false;doc.ids['start-sound'].fire('change');doc.ids.start.fire('click');assert.equal(win.clockbound.audio.enabled,false);
   frame(now+=100);assert.ok(scene.tickCount>initial);
   const root=doc.body.children.find(n=>n.id==='touch');assert.equal(root.hidden,false);
@@ -81,9 +81,9 @@ test('actual mobile bootstrap waits for Play, routes touch, pauses and resumes o
 
 import {snapshot,encode} from '../game/save.js';
 import {CradleScene} from '../game/scene_cradle.js';
-test('booting a completed saved region restores its original successor after Play and persists it',async()=>{
+test('explicit Continue resumes a completed legacy region and advances in memory without overwriting it',async()=>{
   const doc=new Document();
-  for(const id of ['stage','stats','help','start','start-sound','mobile-message','save-warning']){doc.ids[id]=new Element(id.startsWith('start')?'button':'div');doc.body.appendChild(doc.ids[id]);}
+  for(const id of ['stage','stats','help','start','continue','legacy-save-notice','start-sound','mobile-message','save-warning']){doc.ids[id]=new Element(id.startsWith('start')?'button':'div');doc.body.appendChild(doc.ids[id]);}
   const prior=new CradleScene();prior.completed=true;
   const mem=new Map([['clockbound.save.v2',encode(snapshot(prior,{build:'dev'}))]]);
   const win=new Element('window');win.CLOCKBOUND_QUERY='?touch=1';
@@ -91,13 +91,13 @@ test('booting a completed saved region restores its original successor after Pla
   globalThis.window=win;globalThis.document=doc;
   let frame;globalThis.requestAnimationFrame=cb=>{frame=cb;};
   await import('../main.js?completed-save-test');
-  assert.equal(doc.ids.start.textContent,'Continue');
+  assert.equal(doc.ids.continue.disabled,false);assert.equal(doc.ids.start.textContent,'New Game');
   assert.equal(win.clockbound.scene.data.id,'cradle');
   let now=performance.now();frame(now+=100);assert.equal(win.clockbound.scene.data.id,'cradle');
-  doc.ids['start-sound'].checked=false;doc.ids.start.fire('click');frame(now+=100);
+  doc.ids['start-sound'].checked=false;doc.ids.continue.fire('click');frame(now+=100);
   assert.equal(win.clockbound.scene.data.id,'crypts');
-  assert.equal(win.clockbound.store.load().scene,'crypts');
-  assert.equal(doc.ids['save-warning'].hidden,true);
+  assert.equal(win.clockbound.store.load().scene,'cradle');
+  assert.equal(doc.ids['legacy-save-notice'].hidden,false);
   win.fire('keydown',{code:'KeyP',target:doc.body});
   const panel=doc.body.children.find(n=>n.id==='savepanel');
   panel.querySelector('#savenow').onclick();
@@ -110,13 +110,13 @@ test('booting a completed saved region restores its original successor after Pla
 
 test('manual reset starts a fresh region, warns specifically if prior save could not clear, then hides warning on verified clear',async()=>{
   const doc=new Document();
-  for(const id of ['stage','stats','help','start','start-sound','mobile-message','save-warning']){doc.ids[id]=new Element(id.startsWith('start')?'button':'div');doc.body.appendChild(doc.ids[id]);}
+  for(const id of ['stage','stats','help','start','continue','legacy-save-notice','start-sound','mobile-message','save-warning']){doc.ids[id]=new Element(id.startsWith('start')?'button':'div');doc.body.appendChild(doc.ids[id]);}
   const savedCode=encode(snapshot(new CradleScene(),{build:'dev'}));
   const mem=new Map([['clockbound.save.v2',savedCode]]);
   const win=new Element('window');win.CLOCKBOUND_QUERY='?touch=1&scene=crypts';win.confirm=()=>true;
   win.localStorage={getItem:k=>mem.get(k)??null,setItem:(k,v)=>mem.set(k,v),removeItem(){}};
   globalThis.window=win;globalThis.document=doc;let frame;globalThis.requestAnimationFrame=cb=>{frame=cb;};
-  await import('../main.js?manual-reset-test');doc.ids['start-sound'].checked=false;doc.ids.start.fire('click');
+  await import('../main.js?manual-reset-test');doc.ids['start-sound'].checked=false;doc.ids.continue.fire('click');
   win.fire('keydown',{code:'KeyP',target:doc.body});
   doc.body.children.find(n=>n.id==='savepanel').querySelector('#resetsave').onclick();
   assert.equal(win.clockbound.scene.data.id,'cradle');assert.equal(mem.get('clockbound.save.v2'),savedCode);
@@ -131,13 +131,13 @@ test('manual reset starts a fresh region, warns specifically if prior save could
 
 test('ending new journey still restarts the original first region and warns when deletion is rejected',async()=>{
   const doc=new Document();
-  for(const id of ['stage','stats','help','start','start-sound','mobile-message','save-warning']){doc.ids[id]=new Element(id.startsWith('start')?'button':'div');doc.body.appendChild(doc.ids[id]);}
+  for(const id of ['stage','stats','help','start','continue','legacy-save-notice','start-sound','mobile-message','save-warning']){doc.ids[id]=new Element(id.startsWith('start')?'button':'div');doc.body.appendChild(doc.ids[id]);}
   const savedCode=encode(snapshot(new CradleScene(),{build:'dev'}));
   const mem=new Map([['clockbound.save.v2',savedCode]]);
   const win=new Element('window');win.CLOCKBOUND_QUERY='?touch=1&scene=mirror';
   win.localStorage={getItem:k=>mem.get(k)??null,setItem:(k,v)=>mem.set(k,v),removeItem(){throw Error('denied')}};
   globalThis.window=win;globalThis.document=doc;let frame;globalThis.requestAnimationFrame=cb=>{frame=cb;};
-  await import('../main.js?ending-reset-test');doc.ids['start-sound'].checked=false;doc.ids.start.fire('click');
+  mem.clear();await import('../main.js?ending-reset-test');doc.ids['start-sound'].checked=false;doc.ids.start.fire('click');mem.set('clockbound.save.v2',savedCode);
   const mirror=win.clockbound.scene;mirror.startEnding({at:'card'});
   mirror.ending.t=2;mirror.ending.press();assert.equal(mirror.ending.newJourney,true);
   frame(performance.now()+100);
@@ -147,7 +147,7 @@ test('ending new journey still restarts the original first region and warns when
 
 test('portrait launch gate, direct Play fullscreen gesture, native exit and rotation pause on actual bootstrap',async()=>{
   const doc=new Document();
-  for(const id of ['stage','stats','help','start','start-sound','mobile-message','save-warning','rotate-screen','rotate-fullscreen','rotate-status','display-notice']){doc.ids[id]=new Element(id.startsWith('start')||id==='rotate-fullscreen'?'button':'div');doc.body.appendChild(doc.ids[id]);}
+  for(const id of ['stage','stats','help','start','continue','legacy-save-notice','start-sound','mobile-message','save-warning','rotate-screen','rotate-fullscreen','rotate-status','display-notice']){doc.ids[id]=new Element(id.startsWith('start')||id==='rotate-fullscreen'?'button':'div');doc.body.appendChild(doc.ids[id]);}
   const win=new Element('window');win.CLOCKBOUND_QUERY='?touch=1';win.localStorage=null;win.innerWidth=411;win.innerHeight=887;
   const orientation=new Element('orientation');orientation.type='portrait-primary';let lockCalls=0;orientation.lock=async()=>{lockCalls++;orientation.type='landscape-primary';win.innerWidth=887;win.innerHeight=411;orientation.fire('change')};orientation.unlock=()=>{};
   win.screen={orientation};let fullscreenRequests=0;doc.fullscreenEnabled=true;
@@ -179,7 +179,7 @@ test('portrait launch gate, direct Play fullscreen gesture, native exit and rota
 
 test('actual boss clock after collected reward waits then safely hands off once through original relay timer',async()=>{
   const doc=new Document();
-  for(const id of ['stage','stats','help','start','start-sound','mobile-message','save-warning','unlock-toast']){doc.ids[id]=new Element(id.startsWith('start')?'button':'div');doc.body.appendChild(doc.ids[id]);}
+  for(const id of ['stage','stats','help','start','continue','legacy-save-notice','start-sound','mobile-message','save-warning','unlock-toast']){doc.ids[id]=new Element(id.startsWith('start')?'button':'div');doc.body.appendChild(doc.ids[id]);}
   const win=new Element('window');win.CLOCKBOUND_QUERY='?touch=1&scene=crypts';const storage=new Map();
   win.localStorage={getItem:k=>storage.get(k)??null,setItem:(k,v)=>storage.set(k,v),removeItem:k=>storage.delete(k)};
   globalThis.window=win;globalThis.document=doc;let frame;globalThis.requestAnimationFrame=cb=>{frame=cb;};
@@ -206,20 +206,20 @@ test('actual boss clock after collected reward waits then safely hands off once 
     const tick=scene.tickCount;frame(now+=100);assert.equal(scene.tickCount,tick);
     callback();frame(now+=100);
     assert.equal(win.clockbound.scene.data.id,'metropolis');assert.equal(win.clockbound.scene.player.abilities.dash,true);
-    assert.equal(win.clockbound.store.load().scene,'metropolis');assert.equal(root.hidden,false);
+    assert.equal(win.clockbound.store.load(),null,'reward and stage handoff are not explicit saves');assert.equal(root.hidden,false);
   }finally{globalThis.setTimeout=oldSet;globalThis.clearTimeout=oldClear;}
 });
 
 import {TheatreScene} from '../game/scene_theatre.js';
 test('restored completed region carries original ability without replaying acquisition',async()=>{
   const doc=new Document();
-  for(const id of ['stage','stats','help','start','start-sound','mobile-message','save-warning','unlock-toast']){doc.ids[id]=new Element(id.startsWith('start')?'button':'div');doc.body.appendChild(doc.ids[id]);}
+  for(const id of ['stage','stats','help','start','continue','legacy-save-notice','start-sound','mobile-message','save-warning','unlock-toast']){doc.ids[id]=new Element(id.startsWith('start')?'button':'div');doc.body.appendChild(doc.ids[id]);}
   doc.ids['unlock-toast'].hidden=true;
   const prior=new TheatreScene();prior.completed=true;prior.player.abilities.chant=false;
   const storage=new Map([['clockbound.save.v2',encode(snapshot(prior,{build:'dev'}))]]);
   const win=new Element('window');win.CLOCKBOUND_QUERY='?touch=1';win.localStorage={getItem:k=>storage.get(k)??null,setItem:(k,v)=>storage.set(k,v),removeItem:k=>storage.delete(k)};
   globalThis.window=win;globalThis.document=doc;let frame;globalThis.requestAnimationFrame=cb=>{frame=cb;};
-  await import('../main.js?restored-no-acquisition');doc.ids['start-sound'].checked=false;doc.ids.start.fire('click');frame(performance.now()+100);
+  await import('../main.js?restored-no-acquisition');doc.ids['start-sound'].checked=false;doc.ids.continue.fire('click');frame(performance.now()+100);
   assert.equal(win.clockbound.scene.data.id,'garden');assert.equal(win.clockbound.scene.player.abilities.chant,true);
   assert.equal(doc.ids['unlock-toast'].hidden,true);
 });
@@ -227,7 +227,7 @@ test('restored completed region carries original ability without replaying acqui
 import {FakeContext} from './title_audio_fixture.js';
 function audioTitleFixture(storage=null){
   const doc=new Document();
-  for(const id of ['stage','stats','help','start','start-sound','mobile-message','save-warning']){doc.ids[id]=new Element(id==='start'?'button':id==='start-sound'?'input':'div');doc.body.appendChild(doc.ids[id]);}
+  for(const id of ['stage','stats','help','start','continue','legacy-save-notice','start-sound','mobile-message','save-warning']){doc.ids[id]=new Element(id==='start'?'button':id==='start-sound'?'input':'div');doc.body.appendChild(doc.ids[id]);}
   const win=new Element('window');win.CLOCKBOUND_QUERY='?touch=1';win.localStorage=storage;
   globalThis.window=win;globalThis.document=doc;let frame;globalThis.requestAnimationFrame=cb=>{frame=cb;};
   return {doc,win,frame:now=>frame(now)};
@@ -245,7 +245,7 @@ test('opening title initializes original score once; first genuine touch resumes
     const {doc,win,frame}=audioTitleFixture();
     await import('../main.js?title-autoplay-test');
     const {audio,scene}=win.clockbound,ctx=audio.ctx,score=audio.music._session;
-    assert.equal(doc.ids.start.textContent,'Play');assert.equal(doc.ids['start-sound'].checked,true);
+    assert.equal(doc.ids.start.textContent,'New Game');assert.equal(doc.ids['start-sound'].checked,true);
     assert.equal(contexts,1);assert.equal(ctx.state,'suspended');
     assert.equal(audio.music.moodName,'crypts','original Cradle mood uses original crypts fallback');
     assert.equal(score.padVoices.length,6);assert.ok(audio.music.scheduled.beats>=1);
@@ -286,7 +286,7 @@ test('invalid saved region shows Play and audio construction refusal never block
   const storage={getItem:k=>mem.get(k)??null,setItem:(k,v)=>mem.set(k,v),removeItem:k=>mem.delete(k)};
   try{
     const {doc,win,frame}=audioTitleFixture(storage);await import('../main.js?title-audio-denied-test');
-    assert.equal(doc.ids.start.textContent,'Play');assert.equal(win.clockbound.scene.data.id,'cradle');
+    assert.equal(doc.ids.start.textContent,'New Game');assert.equal(win.clockbound.scene.data.id,'cradle');
     doc.ids.help.fire('pointerup',{isTrusted:true});doc.ids.start.fire('click');frame(performance.now()+150);
     assert.ok(win.clockbound.scene.tickCount>0);assert.equal(win.clockbound.audio.ctx,null);
   }finally{globalThis.AudioContext=old;}
@@ -309,11 +309,11 @@ test('actual nearby NPC shows anchored E, tap and keyboard E speak, and prompt d
 });
 
 import {readFileSync} from 'node:fs';
-test('title markup presents one primary Play button and optional sound/controls in Settings',()=>{
+test('title markup presents New Game and disabled Continue with optional Settings',()=>{
   const html=readFileSync(new URL('../index.html',import.meta.url),'utf8');
   const title=html.slice(html.indexOf('<section id="help"'),html.indexOf('<script type="module"'));
-  assert.equal((title.match(/<button\b/g)||[]).length,1);
-  assert.match(title,/<button id="start"[^>]*>Play<\/button>/);
+  assert.equal((title.match(/<button\b/g)||[]).length,2);
+  assert.match(title,/<button id="start"[^>]*>New Game<\/button>/);assert.match(title,/<button id="continue"[^>]*disabled>Continue<\/button>/);
   assert.doesNotMatch(title,/startMuted|Play without sound|Play full screen|title-story|title-info/);
   assert.match(title,/<details class="title-settings">/);
   assert.match(title,/<input id="start-sound" type="checkbox" checked/);
@@ -325,11 +325,11 @@ test('actual clock saves distinguish healing and storage failure; same clock sav
   const {doc,win}=audioTitleFixture(storage);await import('../main.js?two-clock-heals-test');doc.ids['start-sound'].checked=false;doc.ids.start.fire('click');
   const scene=win.clockbound.scene,cp=scene.checkpoints[0],p=scene.player;
   const visit=hp=>{p.health=hp;scene._lastHp=hp;p.setPosition(cp.x,cp.y-26);p.body.onFloor=true;assert.equal(scene.interactWith(cp),true);};
-  visit(2);assert.equal(scene.hud.message,'Health restored. Progress saved.');assert.equal(p.health,p.healthMax);assert.equal(scene.checkpointHealRemaining(cp),1);
+  visit(2);assert.equal(scene.hud.message,'Health restored. Progress saved. Heal: 1/2.');assert.equal(p.health,p.healthMax);assert.equal(scene.checkpointHealRemaining(cp),1);
   win.clockbound.store.storage={getItem:storage.getItem,setItem(){}};
-  visit(2);assert.equal(scene.hud.message,'Health restored. Could not save.');assert.equal(scene.checkpointHealRemaining(cp),0);assert.equal(doc.ids['save-warning'].hidden,false);
+  visit(2);assert.equal(scene.hud.message,'Health restored. Could not save. Heal: 0/2.');assert.equal(scene.checkpointHealRemaining(cp),0);assert.equal(doc.ids['save-warning'].hidden,false);
   win.clockbound.store.storage=storage;visit(1);
-  assert.equal(p.health,1);assert.equal(scene.hud.message,'Progress saved.');assert.equal(win.clockbound.store.load().checkpointState.health,1);assert.equal(doc.ids['save-warning'].hidden,true);
+  assert.equal(p.health,1);assert.equal(scene.hud.message,'No healing left. Progress saved. Heal: 0/2.');assert.equal(win.clockbound.store.load().checkpointState.health,1);assert.equal(doc.ids['save-warning'].hidden,true);
 });
 
 import {ClockworksStoryScene} from '../game/scene_clockworks.js';
@@ -339,8 +339,75 @@ test('completed saved stage does not heal before Play; genuine next region enter
   const mem=new Map([['clockbound.save.v2',encode(snapshot(prior,{build:'dev'}))]]);
   const storage={getItem:k=>mem.get(k)??null,setItem:(k,v)=>mem.set(k,v),removeItem:k=>mem.delete(k)};
   const {doc,win,frame}=audioTitleFixture(storage);await import('../main.js?stage-health-test');
-  assert.equal(doc.ids.start.textContent,'Continue');assert.equal(win.clockbound.scene.player.health,1);assert.equal(win.clockbound.scene.player.healthMax,6);
-  doc.ids['start-sound'].checked=false;doc.ids.start.fire('click');frame(performance.now()+100);
+  assert.equal(doc.ids.continue.disabled,false);assert.equal(doc.ids.start.textContent,'New Game');assert.equal(win.clockbound.scene.data.id,'cradle');
+  doc.ids['start-sound'].checked=false;doc.ids.continue.fire('click');frame(performance.now()+100);
   assert.equal(win.clockbound.scene.data.id,'mirror');assert.equal(win.clockbound.scene.player.health,6);assert.equal(win.clockbound.scene.player.healthMax,6);
   assert.equal(win.clockbound.scene.clockHealUses['clockworks:WestRuin'],2);
+});
+
+test('explicit title never saves on open or stage, and a real input-driven clock consumes only two heals across reload',async()=>{
+  const mem=new Map(),storage={getItem:k=>mem.get(k)??null,setItem:(k,v)=>mem.set(k,v),removeItem:k=>mem.delete(k)};
+  let env=audioTitleFixture(storage);
+  await import('../main.js?natural-clock-input-261');
+  let {doc,win,frame}=env;const key='clockbound.save.v2';
+  assert.equal(doc.ids.continue.disabled,true);assert.equal(mem.has(key),false);
+  const initial=win.clockbound.scene;
+  doc.ids['start-sound'].checked=false;doc.ids.start.fire('click');
+  assert.equal(mem.has(key),false);let now=performance.now();
+  const tick=(n=1)=>{for(let i=0;i<n;i++)frame(now+=100);};
+  const down=code=>win.fire('keydown',{code,target:doc.body});
+  const up=code=>win.fire('keyup',{code,target:doc.body});
+  const walkNear=cp=>{
+    const p=win.clockbound.scene.player;
+    for(let i=0;i<60&&Math.abs(p.x-cp.x)>32;i++){const k=p.x<cp.x?'KeyD':'KeyA';down(k);tick();up(k);}
+    tick(3);assert.ok(Math.hypot(p.x-cp.x,p.y-(cp.y-26))<86);
+  };
+  const cp=initial.checkpoints[0],p=initial.player;
+  walkNear(cp);assert.equal(mem.has(key),false);
+  const interact=()=>{down('KeyE');tick();up('KeyE');tick();};
+  // Actual player damage method, actual keyboard interaction, real RAF ticks.
+  for(let i=0;i<3;i++){
+    tick(15);p.receiveDamage(1,[p.x+45,p.y]);tick(5);walkNear(cp);
+    const hurt=p.health;assert.ok(hurt<p.healthMax);interact();
+    assert.equal(initial.checkpointHealRemaining(cp),Math.max(0,1-i));
+    assert.equal(p.health,i<2?p.healthMax:hurt);
+  }
+  const raw=mem.get(key),save=win.clockbound.store.load();assert.equal(save.intent,'manual');
+  assert.equal(save.clockHealUses['cradle:CradleAnchor'],2);assert.equal(save.checkpointState.health,p.health);
+  assert.match(initial.hud.message,/No healing left/);
+  env=audioTitleFixture(storage);await import('../main.js?natural-clock-reload-261');({doc,win,frame}=env);
+  assert.equal(doc.ids.continue.disabled,false);assert.equal(mem.get(key),raw);assert.equal(win.clockbound.scene.activeCheckpoint,null,'no automatic restore on opening');
+  doc.ids['start-sound'].checked=false;doc.ids.continue.fire('click');assert.equal(win.clockbound.scene.activeCheckpoint.name,cp.name);
+  assert.equal(win.clockbound.scene.checkpointHealRemaining(win.clockbound.scene.activeCheckpoint),0);
+  assert.equal(win.clockbound.scene.player.health,save.checkpointState.health);assert.equal(mem.get(key),raw);
+});
+
+test('New Game confirmation preserves an older compatible save until explicit acceptance, then clears without autosaving',async()=>{
+  const prior=new TheatreScene(),raw=encode(snapshot(prior,{build:'different-old-build'}));
+  const mem=new Map([['clockbound.save.v2',raw]]),storage={getItem:k=>mem.get(k)??null,setItem:(k,v)=>mem.set(k,v),removeItem:k=>mem.delete(k)};
+  const {doc,win}=audioTitleFixture(storage);await import('../main.js?new-game-confirm-261');
+  assert.equal(win.clockbound.scene.data.id,'cradle');assert.equal(doc.ids.continue.disabled,false);
+  assert.equal(doc.ids['legacy-save-notice'].hidden,false);assert.equal(mem.get('clockbound.save.v2'),raw);
+  let prompts=0;win.confirm=()=>{prompts++;return false;};doc.ids.start.fire('click');
+  assert.equal(prompts,1);assert.equal(mem.get('clockbound.save.v2'),raw);
+  win.confirm=()=>true;doc.ids['start-sound'].checked=false;doc.ids.start.fire('click');
+  assert.equal(mem.has('clockbound.save.v2'),false);assert.equal(win.clockbound.scene.data.id,'cradle');
+});
+
+test('release entry versions all browser imports and the title settings expose the actual build',()=>{
+  const html=readFileSync(new URL('../index.html',import.meta.url),'utf8');
+  assert.match(html,/Version 2\.6\.2/);assert.match(html,/main\.js\?v=2\.6\.2/);assert.match(html,/mobile\.css\?v=2\.6\.2/);
+  const map=JSON.parse(html.match(/<script type="importmap" id="release-import-map">([\s\S]*?)<\/script>/)[1]).imports;
+  for(const path of ['./game/scene_clockworks.js','./game/checkpoint_state.js','./game/arena_seal.js','./render/arena_seal_art.js','./audio/synth.js','./audio/director.js','./game/save.js','./touch.js'])assert.equal(map[path],path+'?v=2.6.2');
+});
+
+test('actual boss wake visibly announces sealed arena only while colliders are closed',async()=>{
+  const {doc,win,frame}=audioTitleFixture();doc.ids['arena-notice']=new Element('p');
+  win.CLOCKBOUND_QUERY='?touch=1&scene=crypts';
+  await import('../main.js?arena-notice-261');doc.ids['start-sound'].checked=false;doc.ids.start.fire('click');
+  const s=win.clockbound.scene,p=s.player,b=s.boss;let now=performance.now();
+  p.setPosition(b.triggerX+40,b.floorTop-p.body.hh);frame(now+=100);
+  assert.equal(s.arenaSeal.closed,true);assert.equal(doc.ids['arena-notice'].hidden,false);assert.equal(doc.ids['arena-notice'].textContent,'Arena sealed');
+  assert.match(win.clockbound.renderer.toString(),/data-gate-trim="decorative"/);
+  s.restoreAtAnchor();frame(now+=100);assert.equal(doc.ids['arena-notice'].hidden,true);
 });

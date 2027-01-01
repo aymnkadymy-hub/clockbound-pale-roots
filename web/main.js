@@ -33,10 +33,10 @@ const SCENES = { main: MainScene, clockworks: ClockworksStoryScene, crypts: Cryp
 // Served from the repo (/web/) the assets live one level up; a single-file build sets its own base.
 const assetBase = window.CLOCKBOUND_ASSET_BASE ?? '../';
 const store = new SaveStore((() => { try { return window.localStorage; } catch { return null; } })());
-// Every published build starts the story from the beginning: a save from another build is dropped.
-const BUILD = window.CLOCKBOUND_BUILD ?? 'dev';
-if (params.has('reset')) store.clear();
-const saved = (() => { const s = store.load(); if (s && s.build && s.build !== BUILD) { store.clear(); return null; } return s && Object.hasOwn(SCENES,s.scene)?s:null; })();
+// A new build may read a compatible older save; never delete it on boot.
+const BUILD = window.CLOCKBOUND_BUILD ?? '2.6.2';
+const validSave = s => s && Object.hasOwn(SCENES,s.scene) ? s : null;
+let saved = validSave(store.load());
 let resumedSave=false;
 // English is the presentation language of the mobile web edition. Existing translated source remains intact.
 const lang = 'en';
@@ -51,6 +51,7 @@ const audio = new AudioDirector();
 let scene, renderer, step;
 const mobileBand = document.getElementById('mobile-message');
 const saveWarning = document.getElementById('save-warning');
+const arenaNotice=document.getElementById('arena-notice');let arenaNoticeUntil=-1;
 let localSaveOK = store.storage ? null : false;
 let localWarningText = '';
 let display = null, priorBlocked = false;
@@ -77,14 +78,14 @@ function describeSave(ok, failure = SAVE_FAILURE) {
   localWarningText = ok ? '' : failure;
   if (saveWarning) { saveWarning.hidden = ok; saveWarning.textContent = localWarningText; }
 }
-function clearForNewJourney() {
+function clearForNewJourney(failure=RESET_FAILURE) {
   const ok = store.clear();
-  if (ok) { describeSave(true); localSaveOK = null; }
-  else describeSave(false, RESET_FAILURE);
+  if (ok) { saved=null; describeSave(true); localSaveOK = null; }
+  else describeSave(false, failure);
   return ok;
 }
 function saveProgress(save) {
-  const ok = store.save(save); describeSave(ok); return ok;
+  const explicit={...save,intent:'manual'};const ok = store.save(explicit); if(ok)saved=explicit; describeSave(ok); return ok;
 }
 if (localSaveOK === false) describeSave(false);
 function canPlay() { return !menu && !panel && !document.hidden && !display?.state.blocked; }
@@ -140,12 +141,13 @@ function startScene(id, options = {}) {
   clearInputs();
   if (transitionTimer !== null) clearTimeout(transitionTimer.handle);
   transitionTimer = null; transitionPending = null; finalTransition=null;
-  feedback.cancelScene();
+  feedback.cancelScene();arenaNoticeUntil=-1;
   const Ctor = SCENES[id] ?? CryptsScene;
   if (renderer) renderer.r.root.remove();
   scene = new Ctor();
   if (carried) applyCarry(scene, carried, id); else if (!options.save) applyCarry(scene, null, id); // opened directly: what the story gave before it
-  if (options.save) { try { if(!restore(scene,options.save))throw Error('Invalid save version'); resumedSave=(scene.data.id??scene.data.name)===options.save.scene; } catch (err) { resumedSave=false; console.error('save could not be restored; starting fresh', err); store.clear(); carried = null; scene = new Ctor(); } }
+  resumedSave=false;
+  if (options.save) { if(!restore(scene,options.save))throw Error('Invalid save version'); resumedSave=(scene.data.id??scene.data.name)===options.save.scene; }
   if (options.save && scene.completed && endsTheStory(id)) scene.startEnding?.({ at: 'card' }); // a reload after the end: the card, and a new journey
   if(options.natural)acquisition.naturalCarry(scene.player.abilities);else acquisition.seed(scene.player.abilities);
   bossClock.reset(scene);
@@ -155,27 +157,27 @@ function startScene(id, options = {}) {
   step = new FixedTimestep(scene.dt, 0.25);
   audio.attach(scene);
   armHitStop(scene);
-  // auto-save at every milestone
+  // Clock interaction is an explicit save. Relics, rewards and stage handoffs are in-memory only.
   const sceneRef = scene;
   const persist = () => scene === sceneRef && saveProgress(snapshot(sceneRef, { lang, now: Date.now(), build: BUILD }));
   if (scene.signals) {
-    scene.signals.on('checkpoint_activated', (_point,details={})=>{if(scene!==sceneRef)return;const ok=persist();sceneRef.hud.showMessage(details.healed?(ok?'Health restored. Progress saved.':'Health restored. Could not save.'):(ok?'Progress saved.':'Could not save.'),5);});
-    scene.signals.on('relic_recovered', persist);
+    scene.signals.on('arena_sealed',()=>{if(scene===sceneRef)arenaNoticeUntil=sceneRef.tickCount+150;});
+    scene.signals.on('checkpoint_activated', (_point,details={})=>{if(scene!==sceneRef)return;const ok=persist();const remaining=details.remaining;const heal=details.healed?'Health restored. ':remaining===0?'No healing left. ':'';sceneRef.hud.showMessage(heal+(ok?'Progress saved.':'Could not save.')+' '+(remaining===0?'Heal: 0/2.':'Heal: '+remaining+'/2.'),5);});
     scene.signals.on('ability_granted',gift=>{if(scene===sceneRef)acquisition.acquire(gift,sceneRef.player.abilities);});
     scene.signals.on('relay_restored', ({source}={}) => {
-      persist(); const next = nextRegion(id);
+      const next = nextRegion(id);
       if(next)scheduleTransition(sceneRef,next,source==='boss-clock');
       else if(source==='boss-clock')finalTransition={ref:sceneRef,startedAt:performance.now(),safe:false};
     }); // the last region's relay plays the ending instead (scene_mirror.js)
   }
-  if (scene.boss) { const received=()=>{if(scene===sceneRef)acquisition.acquire(PROJECT.grants[id],sceneRef.player.abilities);persist();};scene.boss.on('first_light',received);scene.boss.on('reward',received); }
+  if (scene.boss) { const received=()=>{if(scene===sceneRef)acquisition.acquire(PROJECT.grants[id],sceneRef.player.abilities);};scene.boss.on('first_light',received);scene.boss.on('reward',received); }
   window.clockbound = { scene, renderer, audio, store };
   if (options.save && scene.completed && nextRegion(id)) transitionPending = { ref: scene, next: nextRegion(id), restored:true };
 }
 
-const startId = params.get('scene') ?? saved?.scene ?? PROJECT.webStart;
-try { startScene(startId, { save: !params.has('scene') && saved && saved.scene === startId ? saved : null }); }
-catch (err) { resumedSave=false; console.error('boot failed with the saved progress; starting from the beginning', err); store.clear(); carried = null; startScene(PROJECT.webStart); }
+const startId = params.get('scene') ?? PROJECT.webStart;
+try { startScene(startId); }
+catch (err) { console.error('boot failed; starting from the beginning',err);carried=null;startScene(PROJECT.webStart); }
 document.getElementById('hint')?.remove();
 
 // Transition timer is tied to its originating scene. A reset/load cannot advance a different scene.
@@ -195,7 +197,6 @@ function finishTransition() {
   const {ref,next,cinematic,restored} = transitionPending; transitionPending = null;
   if (scene !== ref) return;
   carried = carryOver(ref,next); startScene(next,{natural:!restored});
-  saveProgress(snapshot(scene,{lang,now:Date.now(),build:BUILD}));
   refreshDisplay();
   if(cinematic)feedback.arrive(performance.now(),{haptic:audio.enabled&&!reduced});
 }
@@ -213,19 +214,33 @@ function unlockTitleAudio(e){if(menu&&e?.isTrusted!==false){audio.userActivated=
 for(const event of ['pointerdown','pointerup','touchend','click','keydown']){menu?.addEventListener(event,unlockTitleAudio);rotateScreen?.addEventListener(event,unlockTitleAudio);}
 const legend=document.getElementById('touch-legend');
 if(mobile&&legend){legend.hidden=false;for(const [key,label] of LEGEND){const item=document.createElement('span');item.className='legend-item';item.append(controlIcon(document,key),document.createTextNode(label));legend.appendChild(item);}}
-if (startButton) {
-  startButton.textContent = resumedSave && !params.has('scene') ? 'Continue' : 'Play';
+const continueButton=document.getElementById('continue');
+const legacyNotice=document.getElementById('legacy-save-notice');
+function updateTitle(){
+  if(startButton)startButton.textContent='New Game';
+  if(continueButton){continueButton.textContent='Continue';continueButton.disabled=!saved;}
+  if(legacyNotice){legacyNotice.hidden=!saved||saved.intent==='manual';legacyNotice.textContent='Older save: manual or automatic origin unknown.';}
 }
-function begin(e) {
+updateTitle();
+function begin(e, resume=false) {
   if (!menu) return;
+  if(resume){
+    if(!saved)return;
+    try{carried=null;startScene(saved.scene,{save:saved});}
+    catch(err){console.error('Could not restore previous save',err);describeSave(false,'Could not restore the previous save. It has not been deleted.');carried=null;startScene(PROJECT.webStart);return;}
+  }else if(saved){
+    if(!window.confirm('Start a new game and replace your saved journey?'))return;
+    if(!clearForNewJourney('Could not clear the previous save. New Game has not started.'))return;
+    carried=null;if(scene.data.id!==startId)startScene(startId);
+  }
   if(e?.isTrusted!==false)audio.userActivated=true;
-  // The original AudioDirector and composition are unchanged. Start after explicit Play.
   if (mobile) void display.enter();
   applySoundChoice(requestedTitleSound());
   menu.remove(); menu = null;
   clearInputs(); refreshDisplay(); window.focus();
 }
-startButton?.addEventListener('click',begin);
+startButton?.addEventListener('click',e=>begin(e,false));
+continueButton?.addEventListener('click',e=>begin(e,true));
 window.addEventListener('keydown', (e) => {
   const tag=e.target?.tagName;
   if (panel && (e.code==='Escape'||(e.code==='KeyP' && !['TEXTAREA','INPUT'].includes(tag)))) { e.preventDefault(); togglePanel(); return; }
@@ -284,7 +299,7 @@ function togglePanel() {
   Object.assign(panel.style, { position: 'fixed', left: '50%', top: '50%', transform: 'translate(-50%,-50%)', width: 'min(34rem, calc(100% - 32px))', boxSizing: 'border-box', padding: '1rem 1.25rem', background: 'rgba(5,9,15,.94)', border: '1px solid #334b58', color: '#e4e9dd', font: '14px/1.6 system-ui, sans-serif', zIndex: 10 });
   const mins = Math.floor(save.stats.ticks / 3600), secs = Math.floor(save.stats.ticks / 60) % 60;
   const region = t(lang, scene.data.overlayTitle ? scene.data.overlayTitle[0] : 'overlay.title1');
-  panel.innerHTML = `<b style="color:#d8b77a">Paused</b><br>`
+  panel.innerHTML = `<b style="color:#d8b77a">Paused</b> <small>Version 2.6.2</small><br>`
     + `Region: ${region} · Anchor: ${save.checkpoint ? t(lang, 'wp.title.' + save.checkpoint) : ('none')}<br>`
     + `Time ${mins}:${String(secs).padStart(2, '0')} · Deaths ${save.stats.deaths} · Kills ${save.stats.kills} · Dash: ${save.abilities.dash ? '✓' : '✗'} · Chant: ${save.abilities.chant ? '✓' : '✗'}<br>`
     + `<label>Save code<br><textarea id="savecode" readonly style="width:100%;height:4.5em;font:11px monospace;background:#0b1118;color:#9fb4bd;border:1px solid #334b58">${encode(save)}</textarea></label>`
@@ -311,7 +326,7 @@ function togglePanel() {
     else fallback();
   };
   panel.querySelector('#loadbtn').onclick = () => {
-    const s = decode(panel.querySelector('#loadcode').value);
+    const s = validSave(decode(panel.querySelector('#loadcode').value));
     if (!s) { panel.querySelector('#loadmsg').textContent = 'Invalid code.'; return; }
     saveProgress(s); carried = { abilities: { ...s.abilities }, stats: s.stats, clockHealUses:s.clockHealUses }; togglePanel(); startScene(s.scene, { save: s });
   };
@@ -328,9 +343,10 @@ function frame(now) {
   const steps = !canPlay() || isTransitionHold() || now < freezeUntil ? 0 : step.advance(elapsed);
   for (let i = 0; i < steps; i++) scene.tick();
   touch?.update(scene.player.abilities);
-  if (canPlay() && scene.ending?.newJourney) { clearForNewJourney(); carried = null; startScene(PROJECT.webStart); } // the ending's card: a new journey, as the reset button does
+  if (canPlay() && scene.ending?.newJourney) { scene.ending.newJourney=false; if(!saved||window.confirm('Start a new game and replace your saved journey?')){clearForNewJourney();carried=null;startScene(PROJECT.webStart);} } // the ending's card: a new journey, as the reset button does
   const t1 = performance.now();
   renderer.render();
+  if(arenaNotice){const visible=canPlay()&&scene.arenaSeal?.closed&&scene.tickCount<arenaNoticeUntil;arenaNotice.hidden=!visible;if(visible)arenaNotice.textContent='Arena sealed';}
   if (touch && mobileBand) {
     const message = mobileMessage(scene.hud);
     mobileBand.hidden = !canPlay() || !message.text;

@@ -1,5 +1,16 @@
 # Changes
 
+## Mobile V2.6.2 (2027-01-01)
+
+- Larger left and right movement buttons, raised and closer to the centre. Mobile Walk is removed; keyboard and gamepad walking remain available.
+- Versioned entry, stylesheet and runtime module URLs with the release number visible in Settings and Pause.
+- Verified 127 automated Node.js tests. Physical playthrough remains pending.
+
+## Mobile V2.6.1 (2027-01-01)
+
+- New Game and Continue, with deliberate saves only. A failed reset keeps the prior save. Each clock shows its two healing uses and reports when none remain.
+- Slide, Jump and Sword on the right, Guard above Sword. Clearer arena gate rails and a visible seal notice. NPC interaction sounds remain original and nonverbal.
+
 ## Mobile V2.6 (2027-01-01)
 
 - Five distinct arena entrance animations and short original procedural sound effects, with matching collision and reduced-motion support. The original score and previous sound presets remain intact.

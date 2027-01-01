@@ -62,7 +62,7 @@ test('touch DOM handlers capture pointers, cancel independently, gate abilities 
     const find=(key)=>touch.root.children.flatMap(c=>c.children).find(c=>c.dataset.action===key);
     const left=find('left'),attack=find('attack'),guard=find('guard'),dash=find('dash');
     const slide=find('slide'),jump=find('jump'),leftGroup=touch.root.children[0],rightGroup=touch.root.children[1];
-    assert.deepEqual(leftGroup.children.map(b=>b.dataset.action),['walk','left','right']);
+    assert.deepEqual(leftGroup.children.map(b=>b.dataset.action),['left','right']);
     assert.ok(rightGroup.children.includes(slide)&&rightGroup.children.includes(guard)&&rightGroup.children.includes(attack)&&rightGroup.children.includes(jump));
     assert.equal(find('interact').hidden,true);touch.setInteractReady(true);assert.equal(find('interact').hidden,false);touch.setInteractReady(false);assert.equal(find('interact').hidden,true);
     assert.equal(left.tagName,'BUTTON'); assert.equal(dash.hidden,true); touch.update({dash:true}); assert.equal(dash.hidden,false);
@@ -114,12 +114,15 @@ import {readFileSync} from 'node:fs';
 test('right thumb grid preserves requested exact neighbours and fits both observed visible viewports',()=>{
   const css=readFileSync(new URL('../mobile.css',import.meta.url),'utf8');
   const pos=k=>{const match=css.match(new RegExp('\\.touch-right \\[data-action='+k+'\\]\\{grid-row:(\\d+);grid-column:(\\d+)'));assert.ok(match,k);return [Number(match[1]),Number(match[2])];};
-  assert.deepEqual(pos('slide'),[3,1]);assert.deepEqual(pos('attack'),[3,2]);assert.deepEqual(pos('jump'),[3,3]);assert.deepEqual(pos('guard'),[2,2]);
-  assert.deepEqual(pos('dash'),[2,1]);assert.deepEqual(pos('chant'),[2,3]);assert.deepEqual(pos('rewind'),[1,1]);assert.deepEqual(pos('interact'),[1,2]);assert.deepEqual(pos('continue'),[1,2]);
+  assert.deepEqual(pos('slide'),[3,1]);assert.deepEqual(pos('attack'),[3,3]);assert.deepEqual(pos('jump'),[3,2]);assert.deepEqual(pos('guard'),[2,3]);
+  assert.deepEqual(pos('dash'),[2,1]);assert.deepEqual(pos('chant'),[2,2]);assert.deepEqual(pos('rewind'),[1,1]);assert.deepEqual(pos('interact'),[1,2]);assert.deepEqual(pos('continue'),[1,2]);
   function clamp(x,min,max){return Math.min(max,Math.max(min,x));}
   for(const [w,h] of [[891,411],[855,253]]){
     const target=clamp(h*.134,48,55),primary=clamp(h*.139,50,57),gap=clamp(h*.017,6,7),raised=clamp(h*.035,10,16);
     const safeW=w-48,safeH=h-8,block=2*target+primary+2*gap,topTarget=clamp(h*.132,48,54);
+    assert.match(css,/html\.touch \.touch-left\{bottom:calc/);assert.match(css,/\.touch-left \[data-action=left\]\{grid-column:1;grid-row:1/);assert.match(css,/\.touch-left \[data-action=right\]\{grid-column:2;grid-row:1/);assert.match(css,/html\.touch \.touch-left\{left:calc/);
+    const extraUp=clamp(h*.04,10,18),extraIn=clamp(h*.035,10,16);assert.ok(extraUp>=10&&extraIn>=10);
+    assert.ok(raised+extraUp+target+primary+gap<safeH); const moveWidth=clamp(h*.149,53,62),moveHeight=clamp(h*.151,54,62);assert.match(css,/html\.touch \.touch-left\{--button:clamp\(53px/);assert.ok(5+extraIn+2*moveWidth+gap<safeW);assert.ok(moveWidth/target>=1.10&&moveWidth/target<=1.13);assert.ok(moveHeight>=54&&moveHeight<=62);
     assert.ok(2*target+gap+3*target+2*gap+10<safeW);
     assert.ok(block+raised+topTarget+5<safeH,'right grid does not intersect top nav');
     assert.ok(target>=48&&primary>=50&&raised>=10);

@@ -60,7 +60,6 @@ export function installTouchControls({ setSource, releaseSource, pause, advance,
     const icon=document.createElement('span'); icon.className='touch-icon'; icon.setAttribute('aria-hidden','true');icon.appendChild(controlIcon(document,key,symbol));
     const word=document.createElement('span'); word.textContent=label; word.className='touch-option-label'; b.append(icon,word); b.addEventListener('click',callback); parent.append(b); return b;
   }
-  actionButton(left,'walk','Walk','◇',['walk']);
   actionButton(left,'left','Left','◀',['move_left'],true);
   actionButton(left,'right','Right','▶',['move_right'],true);
   actionButton(right,'slide','Slide','↘',['slide']);

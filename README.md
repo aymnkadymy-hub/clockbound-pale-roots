@@ -1,6 +1,6 @@
 # Clockbound: Pale Roots
 
-**Mobile edition · V2.6**
+**Mobile edition · V2.6.2**
 
 A gothic 2D metroidvania beneath the ruined kingdom of Zaria. A nameless Shard wakes on cold glass, carrying a broken blade. Follow the pale roots through a world consumed by black silk.
 
@@ -8,7 +8,7 @@ This is the complete original browser adventure, adapted for mobile play: nine r
 
 ## Play now
 
-**[Play now in your browser](https://aymnkadymy-hub.github.io/clockbound-pale-roots/web/)**
+**[Play now in your browser](https://aymnkadymy-hub.github.io/clockbound-pale-roots/web/?v=2.6.2)**
 
 To run the game locally, download or clone the repository, then start a static web server from its root:
 
@@ -18,7 +18,7 @@ python3 -m http.server 8000 --bind 127.0.0.1
 
 Open **http://127.0.0.1:8000/** in your browser. The root redirects to `web/`. Do not open `web/index.html` directly from the filesystem: the browser's ES module loader requires HTTP.
 
-The mobile source build runs in the browser, without an account, server-side application, external runtime packages or a network music stream. Progress is stored in the browser, and a portable save code is available from the pause/save panel. Browser storage can be cleared by browser settings; keep a save code for a backup.
+The mobile source build runs in the browser, without an account, server-side application, external runtime packages or a network music stream. New Game starts a fresh journey. Continue loads an existing valid save. Only clock interaction, Pause > Save or loading a save code stores progress; opening the game does not automatically save. Keep a portable save code as a backup.
 
 ## Controls
 
@@ -32,7 +32,7 @@ Hold the phone in landscape. Fullscreen and landscape lock are requested when th
 | Slide | Slide icon | Z |
 | Guard | Hold Guard | S |
 | Break guard | Hold Guard, then Blade | S + J |
-| Walk quietly | Walk icon | C or Ctrl |
+| Walk quietly | Not available as a touch button | C or Ctrl |
 | Interact | Contextual E button | E |
 | Map | Hold Map icon | Tab |
 | Pause / save | Pause icon | P or Esc |
@@ -43,17 +43,17 @@ New abilities unlock through the original story; their control icons appear as t
 
 ## Mobile changes
 
-- One Play or Continue button, with optional settings and sound on by default. Browsers that block autoplay start sound after a user gesture.
-- Larger touch controls with movement on the left and combat on the right. A nearby NPC shows an E button, with a fixed interaction button as a fallback.
+- New Game and Continue, optional settings, and sound on by default. Continue is disabled without a valid save. Browsers that block autoplay start sound after a user gesture.
+- Larger left/right movement buttons, raised and moved inward. Slide, Jump and Sword sit on the right, with Guard above Sword. The mobile Walk button is removed; keyboard and gamepad walking remain available. A nearby NPC shows an E button, with a fixed interaction button as a fallback.
 - A closer camera during ordinary exploration and combat, widening for boss arenas, the map and the ending.
-- Brief procedural NPC interaction sounds, plus visual feedback for original ability unlocks and completed boss encounters.
+- Brief nonverbal NPC interaction sounds, a visible Arena sealed notice and feedback for original ability unlocks and completed boss encounters.
 - Shorter English instructions, clearer save feedback and browser lifecycle safeguards.
 
 The original region order, movement timing, boss attacks, damage and procedural score remain in place. NPC and gate sounds are nonverbal effects, not recorded dialogue or new music.
 
 ## Checkpoints and boss arenas
 
-- Each clock offers two health restorations per journey. A full-health save uses neither; an exhausted clock can still save progress. Retry restores the health and ordinary-enemy defeat state saved at the checkpoint. Version 2 saves remain readable but lack this history.
+- Each clock offers two health restorations per journey. Saving at full health uses no charge; an exhausted clock can still save progress. Each interaction shows remaining healing uses. Retry restores the health and ordinary-enemy defeat state saved at the checkpoint. Version 2 saves remain readable but lack this history.
 - Boss arenas close when the living Shard enters. The gates open on defeat, death or retry. The original boss movement and attacks remain available.
 - The Shard gains one HP at 75%, 50% and 25% remaining boss health, and on defeating the boss, once for each milestone per attempt and capped at maximum HP.
 - Each of the five bosses has its own animated entrance seal and short procedural sound cue. The gate animation never adds an attack or cutscene input lock.
@@ -84,9 +84,9 @@ Use Node.js 20 or later:
 npm test
 ```
 
-V2.6 passed **123 of 123 automated Node.js tests**. Coverage includes checkpoint persistence, all five arena seals and healing milestones, boss entry cues, rendering and the original ending. The V2.5 scoped input-only benchmark recorded eight Bell-Knight wins in eight runs before milestone heals, and one strict input-only Shattered Vessel win. V2.6 matched the V2.5 simulation over 3,000 scripted ticks across the five boss scenes. These are bounded automated results, not a complete human playthrough or proof of every boss being beatable.
+V2.6.2 passed **127 of 127 automated Node.js tests**. Coverage includes checkpoint persistence, all five arena seals and healing milestones, boss entry cues, rendering and the original ending. The V2.5 scoped input-only benchmark recorded eight Bell-Knight wins in eight runs before milestone heals, and one strict input-only Shattered Vessel win. V2.6 matched the V2.5 simulation over 3,000 scripted ticks across the five boss scenes. These are bounded automated results, not a complete human playthrough or proof of every boss being beatable.
 
-All release files were checked at a simulated repository subpath. Earlier versions were published, and V2.3.1 was played on a Samsung Galaxy S24 Ultra. Actual V2.6 phone playthrough and audible-device verification remain pending.
+All release files and the versioned runtime module URLs were checked at a simulated repository subpath. Settings and Pause show version 2.6.2. The versioned Play link helps load the current code without clearing browser saves. Earlier versions were published and tested on a Samsung Galaxy S24 Ultra. Actual V2.6.2 phone playthrough and audible-device verification remain pending.
 
 The source entry is the supported distribution. Optional legacy and bundling tools under `web/tools/` are development utilities, not the live game; the Deno-dependent single-file build is not part of this release.
 

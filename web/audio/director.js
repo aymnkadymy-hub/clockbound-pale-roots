@@ -77,11 +77,11 @@ export class AudioDirector {
     if (scene.signals) {
       offs.push(scene.signals.on('soul_spoke', (soul,key) => {
         if(!this.userActivated||!this.enabled||!this.ctx||this.ctx.state!=='running')return;
-        const now=this.ctx.currentTime;if(now-this._lastSoulSpeak<0.55)return;
+        const now=this.ctx.currentTime;if(now-this._lastSoulSpeak<1.55)return;
         if(!scene.souls?.includes(soul)||!soul.lines?.includes(key))return; // actual original dialogue event
         let hash=0;for(const ch of soul.name)hash=(hash*31+ch.charCodeAt(0))>>>0;
         this._lastSoulSpeak=now;
-        this.play('npc_babble',soul.x,{gain:0.22,rate:0.92+(hash%7)*0.026,jitter:false});
+        this.play('npc_babble',soul.x,{gain:0.40,rate:0.92+(hash%7)*0.026,jitter:false});
       }));
       offs.push(scene.signals.on('checkpoint_activated', (cp) => this.play('checkpoint', cp.x)));
       offs.push(scene.signals.on('relic_recovered', () => this.play('relic', scene.player.x)));
